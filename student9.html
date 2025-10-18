@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spotify 트랙 데이터 인기도 순위 대시보드</title>
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN 로드 (그래프 생성용) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        /* 'Inter' 폰트를 기본으로 사용하며, 한국어 폰트도 지원 */
+        body {
+            font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+            background-color: #f7f9fb;
+        }
+        /* 테이블 헤더 고정을 위한 스타일 */
+        .table-container {
+            max-height: 70vh;
+            overflow-y: auto;
+            border-radius: 0.5rem;
+        }
+        thead th {
+            position: sticky;
+            top: 0;
+            background-color: #0d9488; /* 에메랄드 계열 */
+            color: white;
+            z-index: 10;
+        }
+        /* 캔버스 컨테이너 비율 유지 */
+        .chart-container {
+            position: relative;
+            height: 60vh;
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold text-emerald-700 mb-6 text-center">Spotify 트랙 데이터 인기도 순위 분석</h1>
+        <p class="text-gray-600 mb-8 text-center">전체 데이터는 인기도 기준으로 정렬되며, 상위 100개 트랙을 중심으로 분석합니다.</p>
+
+        <!-- 모드 선택 탭 -->
+        <div class="flex space-x-2 p-2 bg-emerald-100 rounded-lg mb-6 shadow-inner">
+            <button id="modeTable" data-mode="table" class="mode-btn px-4 py-2 text-sm font-medium rounded-md text-emerald-700 hover:bg-emerald-200 transition duration-150">표 (Table)</button>
+            <button id="modeBar" data-mode="bar" class="mode-btn px-4 py-2 text-sm font-medium rounded-md bg-emerald-600 text-white shadow-md transition duration-150">막대 그래프</button>
+            <button id="modePie" data-mode="pie" class="mode-btn px-4 py-2 text-sm font-medium rounded-md text-emerald-700 hover:bg-emerald-200 transition duration-150">원 그래프</button>
+        </div>
+
+        <!-- 조절기 및 정보 섹션 -->
+        <div class="flex flex-col sm:flex-row justify-between items-center bg-white p-4 rounded-lg shadow-md mb-6 border border-emerald-200">
+            <!-- 행 수 조절기 (모든 모드에 표시) -->
+            <div class="flex items-center mb-4 sm:mb-0">
+                <label for="rowLimit" class="text-gray-700 font-semibold mr-3 whitespace-nowrap">데이터 행 수:</label>
+                <select id="rowLimit" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-emerald-500 focus:border-emerald-500 transition duration-150 ease-in-out">
+                    <option value="10">상위 10개</option>
+                    <option value="25">상위 25개</option>
+                    <option value="50">상위 50개</option>
+                    <option value="100" selected>상위 100개</option>
+                    <option value="all">전체</option>
+                </select>
+            </div>
+            
+            <!-- 차트 기준 선택기 (차트 모드에서만 표시) -->
+            <div id="chartControls" class="flex items-center space-x-3">
+                <label for="chartColumn" class="text-gray-700 font-semibold mr-2 whitespace-nowrap">기준 선택:</label>
+                <select id="chartColumn" class="p-2 border border-gray-300 rounded-md shadow-sm focus:ring-emerald-500 focus:border-emerald-500 transition duration-150 ease-in-out">
+                    <option value="popularity">인기도 (상위/하위)</option>
+                    <option value="genre">장르별</option>
+                    <option value="artists">아티스트별</option>
+                    <option value="album">앨범별</option>
+                </select>
+            </div>
+
+            <!-- 표시 정보 -->
+            <div id="displayInfo" class="text-sm text-gray-500 font-medium mt-4 sm:mt-0">
+                총 0개의 행 중 0 - 0개를 표시 중
+            </div>
+        </div>
+
+        <!-- 메인 콘텐츠 영역 (모드에 따라 내용 변경) -->
+        <div id="mainContent">
+            <!-- 테이블 뷰 -->
+            <div id="tableView" class="table-container shadow-xl hidden">
+                <table class="min-w-full divide-y divide-emerald-300">
+                    <thead class="bg-emerald-600">
+                        <tr>
+                            <!-- 헤더는 JavaScript에서 동적으로 채워집니다. -->
+                        </tr>
+                    </thead>
+                    <tbody id="dataTableBody" class="bg-white divide-y divide-gray-200">
+                        <!-- 데이터 행은 JavaScript에서 동적으로 채워집니다. -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 차트 뷰 (초기 표시) -->
+            <div id="chartView" class="bg-white p-6 rounded-xl shadow-xl">
+                <div class="chart-container">
+                    <canvas id="myChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- 로딩 메시지 -->
+        <div id="loadingMessage" class="text-center p-8 text-lg font-medium text-emerald-500 hidden">
+            데이터를 불러오는 중...
+        </div>
+        <!-- 데이터 없음 메시지 -->
+        <div id="emptyMessage" class="text-center p-8 text-lg font-medium text-gray-500 hidden">
+            표시할 데이터가 없습니다.
+        </div>
+    </div>
+
+    <script>
+        // 150개의 가상 데이터를 사용하여 '상위 100개' 제한이 의미 있도록 합니다.
+        // 선정성(explicit) 항목은 삭제된 상태입니다.
+        const csvData = `id,name,genre,artists,album,popularity,duration_ms
+1,Butter,k-pop,BTS,Butter,95,164000
+2,Permission to Dance,k-pop,BTS,Permission to Dance,92,185000
+3,Levitating,pop,Dua Lipa,Future Nostalgia,90,203000
+4,Good 4 u,pop,Olivia Rodrigo,SOUR,89,178000
+5,Drivers License,pop,Olivia Rodrigo,SOUR,87,242000
+6,MONEY,hip-hop,Lisa,LALISA,86,170000
+7,Heat Waves,rock,Glass Animals,Dreamland,85,238000
+8,Save Your Tears,pop,The Weeknd,After Hours,84,215000
+9,Bad Habits,pop,Ed Sheeran,=,83,231000
+10,Stay,pop,"The Kid LAROI, Justin Bieber",F*CK LOVE 3: OVER YOU,82,141000
+11,Dynamite,k-pop,BTS,Dynamite,81,205000
+12,Peaches,pop,Justin Bieber,Justice,80,198000
+13,Kiss Me More,pop,"Doja Cat, SZA",Planet Her,79,185000
+14,Industry Baby,hip-hop,"Lil Nas X, Jack Harlow",MONTERO,78,212000
+15,Take My Breath,pop,The Weeknd,Dawn FM,77,220000
+16,Happier Than Ever,pop,Billie Eilish,Happier Than Ever,76,278000
+17,Cold Heart,pop,"Elton John, Dua Lipa",The Lockdown Sessions,75,202000
+18,Shivers,pop,Ed Sheeran,=,74,207000
+19,Woman,pop,Doja Cat,Planet Her,73,153000
+20,My Universe,pop,"Coldplay, BTS",Music Of The Spheres,72,228000
+21,Run BTS,k-pop,BTS,Proof,71,200000
+22,Pink Venom,k-pop,BLACKPINK,BORN PINK,70,186000
+23,Ditto,k-pop,NewJeans,New Jeans,69,183000
+24,OMG,k-pop,NewJeans,OMG,68,202000
+25,Flower,k-pop,JISOO,ME,67,175000
+26,Queencard,k-pop,(G)I-DLE,I feel,66,179000
+27,Seven,pop,Jungkook,Seven (feat. Latto),65,185000
+28,Super Shy,k-pop,NewJeans,New Jeans,64,153000
+29,Hype Boy,k-pop,NewJeans,New Jeans,63,176000
+30,After Midnight,k-pop,WayV,Kick Back,62,210000
+31,Beautiful Scar,k-pop,OnlyOneOf,Instinct Part. 2,61,220000
+32,Boy With Luv,k-pop,BTS,MAP OF THE SOUL: PERSONA,60,230000
+33,Feel My Rhythm,k-pop,Red Velvet,The ReVe Festival 2022 - Feel My Rhythm,59,203000
+34,Dalla Dalla,k-pop,ITZY,IT'z Different,58,198000
+35,What is Love?,k-pop,TWICE,What is Love?,57,192000
+36,Say My Name,k-pop,ATEEZ,TREASURE EP.FIN : All To Zero,56,228000
+37,Side Effect,k-pop,Stray Kids,Clé : LEVANTER,55,200000
+38,You Never Know,k-pop,BLACKPINK,THE ALBUM,54,200000
+39,LOVE SCENARIO,k-pop,iKON,Return,53,195000
+40,Bboom Bboom,k-pop,MOMOLAND,Great!,52,208000
+41,Bad Boy,k-pop,Red Velvet,The Perfect Red Velvet,51,215000
+42,Psycho,k-pop,Red Velvet,The ReVe Festival Finale,50,210000
+43,Lovesick Girls,k-pop,BLACKPINK,THE ALBUM,49,192000
+44,Wannabe,k-pop,ITZY,IT'z ME,48,212000
+45,Crazy Over You,k-pop,BLACKPINK,THE ALBUM,47,195000
+46,Blue Hour,k-pop,TOMORROW X TOGETHER,minisode1 : Blue Hour,46,200000
+47,MIC Drop (Steve Aoki Remix),k-pop,BTS,LOVE YOURSELF 承 'Her',45,237000
+48,DNA,k-pop,BTS,LOVE YOURSELF 承 'Her',44,233000
+49,FIESTA,k-pop,IZ*ONE,BLOOM*IZ,43,212000
+50,HIP,k-pop,MAMAMOO,reality in BLACK,42,176000
+51,Acoustic,acoustic,Billy Raffoul,1975,41,172199
+52,Here Comes the Sun - Acoustic,acoustic,"Molly Hocking, Bailey Rushlow",Here Comes the Sun (Acoustic),40,144786
+53,Acoustic #3,acoustic,The Goo Goo Dolls,Dizzy up the Girl,39,116573
+54,Falling Slowly - Acoustic,acoustic,Glen Hansard,"Once (Music From The Motion Picture)",38,245000
+55,Shape of You,pop,Ed Sheeran,÷ (Divide),37,233713
+56,Uptown Funk,funk,Mark Ronson,Uptown Special,36,270520
+57,Rolling in the Deep,soul,Adele,21,35,228227
+58,Cherokee Pow Wow Drums,world-music,Drums Of The World,"World Drums: African, Samba, Taiko, Chinese And Middle Eastern Music",34,98146
+59,The Way You Make Me Feel,pop,Ronnie Watts,The Way You Make Me Feel,33,188880
+60,Passion of Victory,world-music,Future World Music,A Hero Will Rise,32,140000
+61,My Love Mine All Mine - Acoustic Instrumental,acoustic,"Guus Dielissen, Casper Esmann",My Love Mine All Mine (Acoustic Instrumental),31,133922
+62,West African Drum Music,world-music,Drums Of The World,"World Drums: African, Samba, Taiko, Chinese And Middle Eastern Music",30,103200
+63,NO LE VOY A BAJAR,world-music,"Mc Car, WORLD MUSIC",NO LE VOY A BAJAR,29,214389
+64,Acoustic,acoustic,Ling tosite sigure,#4,28,238146
+65,The Heart Of The Ocean,easy-listening,Celine Dion,Titanic,27,240000
+66,Anneliese,world-music,A. R. Rahman,Lagaan,26,205000
+67,La Valse de la Rue des Martyrs,soundtrack,Yann Tiersen,Le fabuleux destin d'Amélie Poulain,25,160000
+68,Beautiful Things - Acoustic,acoustic,Benson Boone,Daydream,24,201248
+69,Kilimanjaro,world-music,World Music Atelier,Africa Essential of African Music,23,215467
+70,Instr 14,world-music,World Music Cooperative,Sounds of Africa,22,67375
+71,World Music,world-music,Flute Relaxation,Native American Flutes Relaxation Vol. 1 – Chill Out Spirit for Spa & Wellness,21,346565
+72,Valse Miniature Op. 70, No. 1 in G major,classical,Alexander H. E. F. Greger,Chopin: 24 Préludes, Op. 28,20,180000
+73,Adieu,classical,Claude Debussy,Préludes, Livre 1,19,150000
+74,Danza delle ore - Remastered,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,18,175000
+75,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 3.Satz Sarabande,classical,Johann Sebastian Bach,Bach: Cello-Suiten,17,185000
+76,L'Orage,classical,Jean-François Dandrieu,Suites de clavecin,16,210000
+77,Piano Sonata No. 23 in F Minor, Op. 57 "Appassionata": I. Allegro assai,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,15,220000
+78,A Night At The Opera - Remastered 2011,opera,Queen,A Night At The Opera (2011 Remaster),14,350000
+79,The Heart Of The Ocean (Instrumental) - Remastered,easy-listening,Celine Dion,Titanic,13,240000
+80,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 2.Satz Allemande,classical,Johann Sebastian Bach,Bach: Cello-Suiten,12,205000
+81,Piano Sonata No. 23 in F Minor, Op. 57 "Appassionata": II. Andante con moto,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,11,190000
+82,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 4.Satz Bourrée I/II,classical,Johann Sebastian Bach,Bach: Cello-Suiten,10,215000
+83,S'involano gli anni - Remastered,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,9,188000
+84,Cello Suite No. 3 in C Major, BWV 1009: I. Prélude,classical,Johann Sebastian Bach,Bach: Cello Suites,8,180000
+85,Beguine - Remastered,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,7,165000
+86,Piano Sonata No. 23 in F Minor, Op. 57 "Appassionata": III. Allegro ma non troppo - Presto,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,6,230000
+87,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 5.Satz Gigue,classical,Johann Sebastian Bach,Bach: Cello-Suiten,5,195000
+88,The Heart Of The Ocean (Instrumental),easy-listening,Celine Dion,Titanic,4,240000
+89,A Night At The Opera,opera,Queen,A Night At The Opera,3,350000
+90,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 1.Satz Prélude,classical,Johann Sebastian Bach,Bach: Cello-Suiten,2,180000
+91,The Heart Of The Ocean,easy-listening,Celine Dion,Titanic,1,240000
+92,Lovesick Girls - Low Pop,k-pop,BLACKPINK,THE ALBUM,0,192000
+93,Wannabe - Low Pop,k-pop,ITZY,IT'z ME,0,212000
+94,Crazy Over You - Low Pop,k-pop,BLACKPINK,THE ALBUM,0,195000
+95,Blue Hour - Low Pop,k-pop,TOMORROW X TOGETHER,minisode1 : Blue Hour,0,200000
+96,MIC Drop (Steve Aoki Remix) - Low Pop,k-pop,BTS,LOVE YOURSELF 承 'Her',0,237000
+97,DNA - Low Pop,k-pop,BTS,LOVE YOURSELF 承 'Her',0,233000
+98,FIESTA - Low Pop,k-pop,IZ*ONE,BLOOM*IZ,0,212000
+99,HIP - Low Pop,k-pop,MAMAMOO,reality in BLACK,0,176000
+100,Acoustic - Low Pop,acoustic,Billy Raffoul,1975,0,172199
+101,Here Comes the Sun - Acoustic - Low Pop,acoustic,"Molly Hocking, Bailey Rushlow",Here Comes the Sun (Acoustic),0,144786
+102,Acoustic #3 - Low Pop,acoustic,The Goo Goo Dolls,Dizzy up the Girl,0,116573
+103,Falling Slowly - Acoustic - Low Pop,acoustic,Glen Hansard,"Once (Music From The Motion Picture)",0,245000
+104,Shape of You - Low Pop,pop,Ed Sheeran,÷ (Divide),0,233713
+105,Uptown Funk - Low Pop,funk,Mark Ronson,Uptown Special,0,270520
+106,Rolling in the Deep - Low Pop,soul,Adele,21,0,228227
+107,Cherokee Pow Wow Drums - Low Pop,world-music,Drums Of The World,"World Drums: African, Samba, Taiko, Chinese And Middle Eastern Music",0,98146
+108,The Way You Make Me Feel - Low Pop,pop,Ronnie Watts,The Way You Make Me Feel,0,188880
+109,Passion of Victory - Low Pop,world-music,Future World Music,A Hero Will Rise,0,140000
+110,My Love Mine All Mine - Acoustic Instrumental - Low Pop,acoustic,"Guus Dielissen, Casper Esmann",My Love Mine All Mine (Acoustic Instrumental),0,133922
+111,West African Drum Music - Low Pop,world-music,Drums Of The World,"World Drums: African, Samba, Taiko, Chinese And Middle Eastern Music",0,103200
+112,NO LE VOY A BAJAR - Low Pop,world-music,"Mc Car, WORLD MUSIC",NO LE VOY A BAJAR,0,214389
+113,Acoustic - Low Pop 2,acoustic,Ling tosite sigure,#4,0,238146
+114,The Heart Of The Ocean - Low Pop,easy-listening,Celine Dion,Titanic,0,240000
+115,Anneliese - Low Pop,world-music,A. R. Rahman,Lagaan,0,205000
+116,La Valse de la Rue des Martyrs - Low Pop,soundtrack,Yann Tiersen,Le fabuleux destin d'Amélie Poulain,0,160000
+117,Beautiful Things - Acoustic - Low Pop,acoustic,Benson Boone,Daydream,0,201248
+118,Kilimanjaro - Low Pop,world-music,World Music Atelier,Africa Essential of African Music,0,215467
+119,Instr 14 - Low Pop,world-music,World Music Cooperative,Sounds of Africa,0,67375
+120,World Music - Low Pop,world-music,Flute Relaxation,Native American Flutes Relaxation Vol. 1 – Chill Out Spirit for Spa & Wellness,0,346565
+121,Valse Miniature Op. 70, No. 1 in G major - Low Pop,classical,Alexander H. E. F. Greger,Chopin: 24 Préludes, Op. 28,0,180000
+122,Adieu - Low Pop,classical,Claude Debussy,Préludes, Livre 1,0,150000
+123,Danza delle ore - Remastered - Low Pop,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,0,175000
+124,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 3.Satz Sarabande - Low Pop,classical,Johann Sebastian Bach,Bach: Cello-Suiten,0,185000
+125,L'Orage - Low Pop,classical,Jean-François Dandrieu,Suites de clavecin,0,210000
+126,Piano Sonata No. 23 in F Minor, Op. 57 Appassionata: I. Allegro assai - Low Pop,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,0,220000
+127,A Night At The Opera - Remastered 2011 - Low Pop,opera,Queen,A Night At The Opera (2011 Remaster),0,350000
+128,The Heart Of The Ocean (Instrumental) - Remastered - Low Pop,easy-listening,Celine Dion,Titanic,0,240000
+129,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 2.Satz Allemande - Low Pop,classical,Johann Sebastian Bach,Bach: Cello-Suiten,0,205000
+130,Piano Sonata No. 23 in F Minor, Op. 57 Appassionata: II. Andante con moto - Low Pop,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,0,190000
+131,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 4.Satz Bourrée I/II - Low Pop,classical,Johann Sebastian Bach,Bach: Cello-Suiten,0,215000
+132,S'involano gli anni - Remastered - Low Pop,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,0,188000
+133,Cello Suite No. 3 in C Major, BWV 1009: I. Prélude - Low Pop,classical,Johann Sebastian Bach,Bach: Cello Suites,0,180000
+134,Beguine - Remastered - Low Pop,easy-listening,Gianfranco Reverberi,Ritmi d'epoca,0,165000
+135,Piano Sonata No. 23 in F Minor, Op. 57 Appassionata: III. Allegro ma non troppo - Presto - Low Pop,classical,Ludwig van Beethoven,Beethoven: Piano Sonatas,0,230000
+136,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 5.Satz Gigue - Low Pop,classical,Johann Sebastian Bach,Bach: Cello-Suiten,0,195000
+137,The Heart Of The Ocean (Instrumental) - Low Pop,easy-listening,Celine Dion,Titanic,0,240000
+138,A Night At The Opera - Low Pop,opera,Queen,A Night At The Opera,0,350000
+139,J-S-Bach: Cello-Suite Nr.3 C-Dur BWV 1009 - 1.Satz Prélude - Low Pop,classical,Johann Sebastian Bach,Bach: Cello-Suiten,0,180000
+140,The Heart Of The Ocean - Low Pop 2,easy-listening,Celine Dion,Titanic,0,240000
+141,Another Low Pop Track,pop,Unknown Artist,Compilation,0,150000
+142,Zero Pop Score,rock,The Zeros,The Zeros Album,0,210000
+143,Lowest Possible Pop,k-pop,Nugu Group,Debut Single,0,180000
+144,Final Track,hip-hop,Endgame,The Last Album,0,250000
+145,Test 145,pop,Test Artist,Test Album,0,200000
+146,Test 146,rock,Test Artist,Test Album,0,190000
+147,Test 147,k-pop,Test Artist,Test Album,0,170000
+148,Test 148,classical,Test Artist,Test Album,0,220000
+149,Test 149,hip-hop,Test Artist,Test Album,0,205000
+150,Test 150,pop,Test Artist,Test Album,0,195000
+`;
+
+        // 표시할 헤더의 한국어 이름 정의 (explicit 삭제 유지)
+        const HEADER_MAP = {
+            'id': 'ID',
+            'name': '노래 제목',
+            'genre': '장르',
+            'artists': '아티스트',
+            'album': '앨범',
+            'popularity': '인기도',
+            'duration_ms': '길이 (ms)'
+        };
+
+        // 표시하지 않을 항목 정의
+        const EXCLUDED_HEADERS = ['id', 'duration_ms'];
+
+        let data = []; // 전체 데이터
+        let headers = []; // 원본 헤더 (영어)
+        let chartInstance = null;
+        let currentMode = 'bar'; // 초기 모드를 'bar'로 설정
+        let headerIndexMap = {}; // 헤더 이름 -> 인덱스 맵
+
+        // DOM 요소 가져오기
+        const dataTableBody = document.getElementById('dataTableBody');
+        const rowLimitSelect = document.getElementById('rowLimit');
+        const displayInfo = document.getElementById('displayInfo');
+        const tableHeadRow = document.querySelector('thead tr');
+        const loadingMessage = document.getElementById('loadingMessage');
+        const emptyMessage = document.getElementById('emptyMessage');
+        const tableView = document.getElementById('tableView');
+        const chartView = document.getElementById('chartView');
+        const chartControls = document.getElementById('chartControls');
+        const chartColumnSelect = document.getElementById('chartColumn');
+        const modeButtons = document.querySelectorAll('.mode-btn');
+
+        /**
+         * CSV 데이터를 파싱하여 헤더와 행 데이터로 분리합니다.
+         */
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            if (lines.length === 0) return { headers: [], rows: [] };
+
+            // 첫 번째 줄은 헤더
+            const headers = lines[0].split(',').map(h => h.trim());
+            
+            // 나머지 줄은 데이터
+            const rows = lines.slice(1).map(line => line.split(','));
+            
+            return { headers, rows };
+        }
+
+        /**
+         * 테이블 헤더를 동적으로 생성하고 한국어로 변환합니다.
+         */
+        function createTableHeader(headers) {
+            tableHeadRow.innerHTML = '';
+            headerIndexMap = {}; 
+
+            headers.forEach((header, index) => {
+                const trimmedHeader = header.trim();
+                
+                // 제외할 항목 필터링
+                if (EXCLUDED_HEADERS.includes(trimmedHeader)) {
+                    return; 
+                }
+                
+                // 'explicit' 항목은 요청에 따라 제외
+                if (trimmedHeader === 'explicit') {
+                    return;
+                }
+
+                const krHeader = HEADER_MAP[trimmedHeader] || trimmedHeader;
+                headerIndexMap[trimmedHeader] = index; // 원본 CSV에서의 인덱스 저장
+
+                const th = document.createElement('th');
+                th.className = 'px-4 py-3 text-left text-xs font-medium uppercase tracking-wider whitespace-nowrap';
+                th.textContent = krHeader;
+                tableHeadRow.appendChild(th);
+            });
+        }
+
+        /**
+         * 선택된 모드에 따라 뷰를 전환하고 데이터를 표시/시각화합니다.
+         */
+        function updateView() {
+            if (currentMode === 'table') {
+                // 테이블 모드
+                tableView.classList.remove('hidden');
+                chartView.classList.add('hidden');
+                chartControls.classList.add('hidden');
+                displayTableData();
+            } else {
+                // 차트 모드
+                tableView.classList.add('hidden');
+                chartView.classList.remove('hidden');
+                chartControls.classList.remove('hidden');
+                renderChart();
+            }
+        }
+
+        /**
+         * 모드를 전환하고 버튼 스타일을 업데이트합니다.
+         */
+        function switchMode(newMode) {
+            currentMode = newMode;
+            modeButtons.forEach(btn => {
+                if (btn.dataset.mode === newMode) {
+                    btn.classList.add('bg-emerald-600', 'text-white', 'shadow-md');
+                    btn.classList.remove('text-emerald-700', 'hover:bg-emerald-200');
+                } else {
+                    btn.classList.remove('bg-emerald-600', 'text-white', 'shadow-md');
+                    btn.classList.add('text-emerald-700', 'hover:bg-emerald-200');
+                }
+            });
+            updateView();
+        }
+
+        /**
+         * 테이블 데이터를 렌더링하고 정보를 업데이트합니다.
+         */
+        function displayTableData() {
+            const limitValue = rowLimitSelect.value;
+            const totalRows = data.length;
+            let limit;
+
+            if (limitValue === 'all') {
+                limit = totalRows;
+            } else {
+                limit = parseInt(limitValue, 10);
+            }
+
+            // 전체 데이터가 이미 인기도 순으로 정렬되어 있으므로, 상위 N개만 슬라이스합니다.
+            const rowsToDisplay = data.slice(0, limit);
+            dataTableBody.innerHTML = '';
+
+            if (totalRows === 0) {
+                emptyMessage.classList.remove('hidden');
+                displayInfo.textContent = '데이터가 없습니다.';
+                return;
+            } else {
+                emptyMessage.classList.add('hidden');
+            }
+            
+            rowsToDisplay.forEach((row, rowIndex) => {
+                const tr = document.createElement('tr');
+                tr.className = rowIndex % 2 === 0 ? 'bg-white hover:bg-emerald-50 transition duration-150' : 'bg-gray-50 hover:bg-emerald-50 transition duration-150';
+                
+                let rankCellAdded = false;
+
+                row.forEach((cellData, cellIndex) => {
+                    const originalHeader = headers[cellIndex].trim();
+                    
+                    // 제외할 항목 필터링
+                    if (EXCLUDED_HEADERS.includes(originalHeader) || originalHeader === 'explicit') {
+                        return; // 이 셀은 건너뜁니다.
+                    }
+                    
+                    // 순위(rank)는 인기도로 정렬된 데이터의 인덱스 + 1
+                    if (!rankCellAdded) {
+                        const tdRank = document.createElement('td');
+                        tdRank.textContent = rowIndex + 1;
+                        tdRank.className = 'px-4 py-2 text-sm font-bold text-center text-emerald-800 whitespace-nowrap';
+                        tr.appendChild(tdRank);
+                        rankCellAdded = true;
+                    }
+
+                    const td = document.createElement('td');
+                    const isName = originalHeader === 'name'; 
+                    const isPopularity = originalHeader === 'popularity';
+                    
+                    let content = cellData.trim();
+                    
+                    if (isPopularity) {
+                        // 인기도에 진행 막대 추가
+                         td.innerHTML = `<div class="flex items-center space-x-2">
+                                            <div class="w-20 bg-gray-200 rounded-full h-2.5">
+                                                <div class="bg-emerald-500 h-2.5 rounded-full" style="width: ${content}%"></div>
+                                            </div>
+                                            <span class="text-xs font-semibold text-gray-700">${content}</span>
+                                        </div>`;
+                        td.className = `px-4 py-2 text-sm text-gray-800 whitespace-nowrap`;
+                        tr.appendChild(td);
+                        return;
+                    }
+                     
+                    td.textContent = content;
+
+                    td.className = `px-4 py-2 text-sm text-gray-800 ${isName ? 'font-bold text-emerald-700' : 'whitespace-nowrap'}`;
+                    tr.appendChild(td);
+                });
+                dataTableBody.appendChild(tr);
+            });
+            
+            // 헤더에 '순위' 항목 추가 (이미 정렬되어 있으므로)
+            if (tableHeadRow.children[0]?.textContent !== '순위') {
+                const thRank = document.createElement('th');
+                thRank.className = 'px-4 py-3 text-center text-xs font-medium uppercase tracking-wider whitespace-nowrap';
+                thRank.textContent = '순위';
+                tableHeadRow.prepend(thRank);
+            }
+
+
+            const start = totalRows > 0 ? 1 : 0;
+            const end = Math.min(limit, totalRows);
+            const infoText = `총 ${totalRows}개의 행 중 ${start} - ${end}개 (인기도 순)를 표시 중`;
+            displayInfo.textContent = infoText;
+        }
+
+
+        /**
+         * 차트 생성을 위해 데이터를 집계하고 순위별로 정렬합니다.
+         */
+        function prepareChartData(data, columnName) {
+            
+            // 데이터는 이미 인기도 순으로 정렬되어 있습니다.
+            // 인기도(popularity)의 경우 특별 처리: 상위/하위 5개를 추출하여 비교
+            if (columnName === 'popularity') {
+                const popularityIndex = headerIndexMap['popularity'];
+                
+                // 데이터 유효성 및 정수 변환 확인 (전체 데이터는 이미 정렬되어 있습니다)
+                const validData = data.filter(row => !isNaN(parseInt(row[popularityIndex])) && parseInt(row[popularityIndex]) >= 0).map(row => ({
+                    name: row[headerIndexMap['name']],
+                    artist: row[headerIndexMap['artists']],
+                    popularity: parseInt(row[popularityIndex], 10)
+                }));
+                
+                // 상위 5개와 하위 5개 추출
+                const numItems = Math.min(5, Math.floor(validData.length / 2)); 
+                if (numItems === 0) return { labels: [], counts: [], colors: [] };
+
+                const topN = validData.slice(0, numItems);
+                // 하위 N개를 추출하고, 낮은 인기도 순으로 다시 정렬 (그래프에서 낮은 순위가 아래부터 시작하도록)
+                const bottomN = validData.slice(-numItems).reverse(); 
+                
+                // 레이블 생성: 노래 제목과 인기도 점수 포함
+                const labels = [...topN.map(d => `(최상위) ${d.name} (${d.popularity})`), ...bottomN.map(d => `(최하위) ${d.name} (${d.popularity})`)];
+                const counts = [...topN.map(d => d.popularity), ...bottomN.map(d => d.popularity)];
+                
+                return { 
+                    labels: labels, 
+                    counts: counts, 
+                    colors: generateColors(numItems * 2) 
+                };
+            }
+            
+            // 일반적인 범주형 데이터 집계 (장르, 아티스트, 앨범 등)
+            const columnIndex = headerIndexMap[columnName];
+            const counts = {};
+
+            data.forEach(row => {
+                const key = row[columnIndex].trim() || '정보 없음';
+                counts[key] = (counts[key] || 0) + 1;
+            });
+
+            // 데이터를 순위(count) 기준으로 정렬하기 위해 배열로 변환
+            let sortedData = Object.keys(counts).map(key => ({
+                label: key,
+                count: counts[key]
+            }));
+
+            // count 기준 내림차순 정렬
+            sortedData.sort((a, b) => b.count - a.count);
+            
+            // 상위 10개 항목만 표시 (차트 가독성 위해 제한)
+            const topN = 10;
+            const labels = sortedData.slice(0, topN).map(item => item.label);
+            const chartCounts = sortedData.slice(0, topN).map(item => item.count);
+            const colors = generateColors(labels.length);
+
+            return { labels, counts: chartCounts, colors };
+        }
+
+
+        /**
+         * Chart.js 인스턴스를 파괴하고 순위별로 정렬된 데이터를 렌더링합니다.
+         */
+        function renderChart() {
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+            
+            // 현재 제한된 데이터셋 (상위 N개)을 차트 집계에 사용
+            const limitValue = rowLimitSelect.value;
+            const totalRows = data.length;
+            let limit = limitValue === 'all' ? totalRows : parseInt(limitValue, 10);
+            
+            // 전체 데이터가 이미 인기도 순으로 정렬되어 있으므로, 슬라이스하여 사용합니다.
+            const limitedData = data.slice(0, limit);
+            
+            // 차트 기준 컬럼 가져오기
+            const columnName = chartColumnSelect.value;
+            const chartData = prepareChartData(limitedData, columnName);
+            
+            const ctx = document.getElementById('myChart').getContext('2d');
+            const chartType = currentMode === 'bar' ? 'bar' : 'pie';
+            
+            // HEADER_MAP에서 한국어 제목 가져오기
+            const krColumnName = HEADER_MAP[columnName] || columnName;
+            
+            let titleText = `${krColumnName}별 트랙 수 순위 (${limit}개 데이터 기준)`;
+            if (columnName === 'popularity') {
+                 titleText = `Spotify 인기도 (Top vs Bottom) 비교 (${limit}개 데이터 중 인기도 순)`;
+            }
+
+            
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: chartType === 'pie' ? 'right' : 'top',
+                    },
+                    title: {
+                        display: true,
+                        text: titleText,
+                        font: { size: 16, weight: 'bold' }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (columnName === 'popularity') {
+                                     // 인기도 차트는 인기도 점수를 직접 표시
+                                    label = `${context.label.split('(')[0].trim()} - 인기도: ${context.formattedValue}`;
+                                } else {
+                                     // 일반 차트는 개수와 순위 표시
+                                    if (label) { label += ': '; }
+                                    label += context.formattedValue + '개';
+                                    const rank = context.dataIndex + 1; 
+                                    label += ` (순위: ${rank}위)`;
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            };
+            
+            let barOptions = {
+                ...commonOptions,
+                indexAxis: 'y', // 막대 그래프를 수평으로 설정
+                scales: {
+                    x: { // x축 (값)
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: columnName === 'popularity' ? '인기도 점수 (0-100)' : '트랙 수'
+                        },
+                        ticks: {
+                            stepSize: columnName === 'popularity' ? 10 : 1
+                        }
+                    },
+                    y: { // y축 (레이블/순위)
+                         title: {
+                            display: false, // 레이블이 길 수 있으므로 제목 생략
+                            text: krColumnName
+                        },
+                    }
+                }
+            };
+
+            const options = chartType === 'bar' ? barOptions : commonOptions;
+
+            chartInstance = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: columnName === 'popularity' ? '인기도 점수' : '트랙 수',
+                        data: chartData.counts,
+                        backgroundColor: chartData.colors,
+                        borderColor: 'rgba(255, 255, 255, 0.8)',
+                        borderWidth: 1
+                    }]
+                },
+                options: options
+            });
+
+            // 차트 모드에서는 표시된 데이터 수량 정보를 차트 집계 기준으로 변경
+            let infoText = `차트 기준: ${krColumnName} (총 ${limit}개 데이터 사용, 순위별 정렬)`;
+            if (columnName === 'popularity') {
+                 infoText = `차트 기준: ${krColumnName} (총 ${limit}개 데이터 중 Top/Bottom ${chartData.labels.length / 2} 비교)`;
+            }
+            displayInfo.textContent = infoText;
+        }
+
+        /**
+         * Chart.js에 사용할 동적 색상을 생성합니다.
+         */
+        function generateColors(num) {
+            const baseColors = [
+                '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', // Top 5 (Emerald 계열)
+                '#f87171', '#fb923c', '#facc15', '#a78bfa', '#f472b6', // Bottom 5 (대조되는 색상)
+                '#3b82f6', '#ef4444', '#10b981', '#60a5fa', '#a3a3a3'
+            ];
+            let colors = [];
+            for (let i = 0; i < num; i++) {
+                // Top 그룹과 Bottom 그룹 색상 구분 (인기도 차트 전용)
+                if (num === 10 && i < 5) { // 인기도 차트 (10개)
+                    colors.push(baseColors[i % 5]); // Top 그룹은 에메랄드 계열
+                } else if (num === 10 && i >= 5) {
+                    colors.push(baseColors[5 + (i % 5)]); // Bottom 그룹은 대조되는 색상
+                } else { // 일반 차트 (범주형)
+                     colors.push(baseColors[i % 5]);
+                }
+            }
+            return colors;
+        }
+
+        /**
+         * 초기화 함수
+         */
+        function initialize() {
+            loadingMessage.classList.remove('hidden');
+
+            try {
+                const parsed = parseCSV(csvData);
+                headers = parsed.headers;
+                // 행과 헤더의 열 개수가 일치하는 완전한 행만 필터링
+                data = parsed.rows.filter(row => row.length === headers.length);
+
+                if (headers.length > 0) {
+                    createTableHeader(headers);
+                }
+
+                // **핵심: 전체 데이터를 인기도(popularity) 기준으로 내림차순 정렬**
+                const popularityIndex = headerIndexMap['popularity'];
+                data.sort((a, b) => {
+                    // 데이터가 숫자가 아닐 경우 0으로 처리하여 안정적인 정렬 보장
+                    const popA = parseInt(a[popularityIndex], 10) || 0;
+                    const popB = parseInt(b[popularityIndex], 10) || 0;
+                    return popB - popA; // 내림차순 (인기도 높은 순)
+                });
+
+
+                // 초기 모드는 'bar'로 설정하고, 차트 기준을 'popularity'로 설정
+                chartColumnSelect.value = 'popularity';
+                switchMode('bar'); 
+
+                // 이벤트 리스너 설정
+                rowLimitSelect.addEventListener('change', updateView);
+                chartColumnSelect.addEventListener('change', updateView);
+
+                modeButtons.forEach(button => {
+                    button.addEventListener('click', (e) => switchMode(e.target.dataset.mode));
+                });
+
+
+            } catch (error) {
+                console.error("데이터 처리 중 오류 발생:", error);
+                emptyMessage.textContent = '데이터를 로드하지 못했습니다.';
+                emptyMessage.classList.remove('hidden');
+            } finally {
+                loadingMessage.classList.add('hidden');
+            }
+        }
+
+        // 페이지 로드 시 초기화 실행
+        window.onload = initialize;
+
+    </script>
+</body>
+</html>

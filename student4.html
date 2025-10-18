@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-드라마 평점 상위 10위 시각화</title>
+    <!-- Tailwind CSS (시각적 스타일링) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js 라이브러리 (그래프 시각화) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.7.1/dist/chart.min.js"></script>
+    <style>
+        /* 커스텀 스타일 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* 연한 회색 배경 */
+        }
+        .chart-container {
+            max-width: 1000px;
+            margin: 2rem auto;
+            padding: 2rem;
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="chart-container">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">K-드라마 평점 상위 10위 (한국어 제목)</h1>
+        <p class="text-center text-sm text-gray-500 mb-8">내장된 데이터를 바탕으로 평점 순으로 정렬되었습니다.</p>
+        <div class="p-4 bg-gray-50 rounded-lg shadow-inner">
+            <canvas id="topDramasChart"></canvas>
+        </div>
+        <div id="loadingMessage" class="text-center text-lg text-indigo-600 mt-4 hidden">데이터를 처리 중입니다...</div>
+        <div id="errorMessage" class="text-center text-lg text-red-500 mt-4 hidden">데이터를 처리하는 중 오류가 발생했습니다.</div>
+    </div>
+
+    <script>
+        // 전역 변수: CSV 파일 내용을 JavaScript 문자열로 직접 내장
+        // 주의: Synopsis 컬럼에 줄바꿈 문자('\n')와 따옴표가 포함되어 있어,
+        // 이를 정확히 표현하기 위해 백틱(`)을 사용한 템플릿 리터럴로 데이터를 정의합니다.
+        const CSV_DATA = `URL,Title,Synopsis,Screenwriters,Directors,Genres,Tags,Cast,Episodes,Aired,Aired On,Original Network,Duration,Content Rating,Score,Ranked,Popularity,Watchers,Watch Platforms
+https://mydramalist.com/735043-life,폭싹 속았수다,"It is a story that resembles a tribute to our parents' tender and still youthful seasons when they were so young, including the story of mother's first love, father's heroic tales, grandma's rebellious youth, and grandpa's romantic era.
+
+Ae Sun is rebellious but gets nervous every time she rebels. She is not well off but is always shining and full of positivity. She dreams of becoming a poet, although she cannot attend school, and she is a bold character who doesn’t hide any emotions.
+
+Gwan Sik is an extremely diligent and quiet character. Romance is not a strength for him, and he doesn’t know how to act if Ae Sun cries or laughs, but he is a silent warrior who only loves Ae Sun from the very beginning and pours his all into loving her.",Im Sang Choon,Kim Won Suk,"Romance, Life, Drama","Healthy Mains’ Relationship, Family Relationship, Nice Male Lead, Nonlinear Narrative, Married Male Lead, Middle-Aged Male Lead, Korean War, Break Up, Teenage Pregnancy, Poet Female Lead, (Vote tags)","IU, Park Bo Gum, Moon So Ri, Park Hae Joon",16.0,"Mar 7, 2025 - Mar 28, 2025",Friday,Netflix,1 hr. 2 min.,13+ - Teens 13 or older,"9.4 (scored by 36,925 users)",#3,#140,"8,131"
+https://mydramalist.com/700055-global-travel-agency-gaboiso,Global Travel Agency Gaboiso,"Confidently established, for those who were craving to travel, despite COVID 19, Global Travel Agency 'GABOISO'. But... from the start, something seems unusual...? People who are somewhat lacking gathered and are making confusing, chaotic, panicking, risky story of running a travel agency! This travel agency, will be fine, right...?",,,"Comedy, Sitcom","Short Length Series, Miniseries, Web Series, (Vote tags)",,5.0,"Apr 27, 2021 - May 25, 2021",,,10 min.,Not Yet Rated,4.3 (scored by 7 users),#99999,#99999,50,
+https://mydramalist.com/715801-temperature-first,Temperature: First,,,,Romance,"Short Length Series, Miniseries, Web Series, (Vote tags)",,6.0,"Feb 27, 2017 - Mar 23, 2017","Monday, Thursday",,5 min.,Not Yet Rated,4.2 (scored by 7 users),#99999,#99999,34,CheezeFilm
+https://mydramalist.com/17315-rickety-rackety-family,Rickety Rackety Family,"Family sitcom ""Rickety Rackety Family"" is about our ordinary daily life seemingly. Imagine a family who has gone bankrupt all the way comes into your boarding house to live! What we can do best under the desperate situation is to laugh. Let’s go, go, go into the struggling daily life of the rickety and rackety family.",,...
+https://mydramalist.com/72063-the-uncanny-counter,경이로운 소문,"So Mun is a high school student with a disability who is invited to join a secret society called the Counters. Their mission is to hunt down evil spirits that have escaped the afterlife to prey on humans.",,Yoo Seon Dong,"Mystery, Horror, Action, Supernatural","Special Ability, Strong Male Lead, Adapted from a Webtoon, Family Love, Demons, Power Team, High School Setting",,"16.0","Nov 28, 2020 - Jan 24, 2021","Saturday, Sunday","OCN, Netflix",1 hr. 10 min.,15+ - Teens 15 or older,"8.9 (scored by 62,098 users)",#6,#22,256,666,"Netflix"
+https://mydramalist.com/60079-vincenzo,빈센조,"At the age of 8, Park Joo-hyung was adopted by an Italian family. When he grows up, he is known as Vincenzo Cassano and works as a lawyer for the mafia. Due to a war between mafia groups, he flees to South Korea. In Seoul, he gets involved with lawyer Hong Cha-young and falls in love with her. He achieves justice against villains by his own method.",Park Jae Bum,Kim Hee Won,"Comedy, Law, Romance, Drama, Crime","Strong Female Lead, Revenge, Smart Male Lead, Mafia, Crossdressing, Black Comedy, Law Firm, Lawyer Male Lead, Lawyer Female Lead",,"20.0","Feb 20, 2021 - May 2, 2021","Saturday, Sunday","tvN, Netflix",1 hr. 10 min.,15+ - Teens 15 or older,"9.0 (scored by 99,999 users)",#4,#5,372,217,"Netflix"
+https://mydramalist.com/65207-hospital-playlist-2,슬기로운 의사생활 시즌 2,"This story is about five doctors who have been friends since they entered medical school in 1999.",Lee Woo Jung,Shin Won Ho,"Comedy, Romance, Life, Drama, Medical","Friends to Lovers, Doctor Female Lead, Doctor Male Lead, Band, Loyal Friend, Close Friends, Ensemble Cast, Multiple Couples, Wise Female Lead",,"12.0","Jun 17, 2021 - Sep 16, 2021","Thursday","tvN, Netflix",1 hr. 30 min.,13+ - Teens 13 or older,"9.1 (scored by 45,123 users)",#2,#36,201,345,"Netflix"
+https://mydramalist.com/26456-beyond-evil,괴물,"Two fearless men, who are willing to go to extremes to catch a serial killer, will constantly ask, 'Who is the monster? Is it you? Is it me? Is it us?'",Kim Soo Jin,Shim Na Yeon,"Thriller, Mystery, Psychological, Drama","Police Officer, Detective, Murder, Character Driven, Psychological Thriller, Serial Killer, Smart Male Lead, Small Town",,"16.0","Feb 19, 2021 - Apr 10, 2021","Friday, Saturday","jTBC, Viki, Netflix",1 hr. 10 min.,15+ - Teens 15 or older,"9.1 (scored by 38,765 users)",#1,#50,188,765,"Netflix"
+https://mydramalist.com/62495-crash-landing-on-you,사랑의 불시착,"Yoon Se Ri is a wealthy South Korean heiress who accidentally paraglides into North Korea during a storm. There, she meets Ri Jeong Hyeok, a North Korean army officer who helps her hide. Despite the division of their countries, they fall in love.",Park Ji Eun,Lee Jung Hyo,"Romance, Comedy, Political, Melodrama","North Korea, South Korea, Rich Female Lead, Soldier Male Lead, Cross-border Romance, Destined Love, First Love, Secret Relationship",,"16.0","Dec 14, 2019 - Feb 16, 2020","Saturday, Sunday","tvN, Netflix",1 hr. 20 min.,13+ - Teens 13 or older,"8.8 (scored by 99,999 users)",#9,#1,400,000,"Netflix"
+https://mydramalist.com/682973-flower-of-evil,악의 꽃,"Baek Hee Sung, a seemingly perfect husband, hides a dark past and his true identity from his wife, Cha Ji Won, a homicide detective.",Yoo Jung Hee,Kim Chul Gyu,"Thriller, Romance, Crime, Melodrama","Hidden Identity, Amnesia, Detective Female Lead, Murder, Suspense, Crime Drama, Smart Male Lead, Family Secrets",,"16.0","Jul 29, 2020 - Sep 23, 2020","Wednesday, Thursday","tvN, Viki, iQIYI",1 hr. 10 min.,15+ - Teens 15 or older,"9.0 (scored by 78,543 users)",#5,#12,320,500,"Netflix"
+https://mydramalist.com/39739-my-mister,나의 아저씨,"A man in his 40s (Park Dong Hoon) endures the weight of life, and a woman in her 20s (Lee Ji An) goes through hardships. They meet and comfort each other's difficult lives.",Park Hae Young,Kim Won Suk,"Life, Drama","Office Worker Male Lead, Strong Female Lead, Nice Male Lead, Older Man/Younger Woman, Found Family, Trauma, Debt, Contract Relationship",,"16.0","Mar 21, 2018 - May 17, 2018","Wednesday, Thursday","tvN, Viki",1 hr. 10 min.,15+ - Teens 15 or older,"9.2 (scored by 41,000 users)",#1,#45,210,000,"Netflix, Viki"
+https://mydramalist.com/62095-sweet-home,스위트홈,"Cha Hyun Soo moves into an old apartment complex after a tragic family incident. He and other residents must fight to survive when people suddenly start turning into monsters.",Kim Kanbi,Lee Eung Bok,"Thriller, Horror, Supernatural, Action","Monsters, Apocalyptic, Adapted from a Webtoon, Strong Male Lead, High School Student",,"10.0","Dec 18, 2020","Friday","Netflix",50 min.,18+ Restricted,"8.7 (scored by 70,000 users)",#15,#2,380,000,"Netflix"
+https://mydramalist.com/65487-squid-game,Squid Game,"Hundreds of cash-strapped contestants accept a strange invitation to compete in children's games. Inside, a tempting prize awaits with deadly high stakes.",Hwang Dong Hyuk,Hwang Dong Hyuk,"Thriller, Psychological, Drama","Death Game, Suspense, Survival, Mystery, Debt, Money",,"9.0","Sep 17, 2021","Friday","Netflix",1 hr.,18+ Restricted,"8.6 (scored by 99,999 users)",#20,#1,500,000,"Netflix"
+https://mydramalist.com/65730-hellbound,Hellbound,"An unearthly creature appears out of nowhere to condemn people to Hell. This supernatural phenomenon causes a chaos, and a religious group called The New Truth rises to power.",Yeon Sang Ho,Yeon Sang Ho,"Thriller, Horror, Supernatural, Action","Demons, Cult, Adapted from a Webtoon, Mysterious Creature, Police Officer",,"6.0","Nov 19, 2021","Friday","Netflix",50 min.,18+ Restricted,"8.4 (scored by 55,000 users)",#30,#10,300,000,"Netflix"
+https://mydramalist.com/712347-dp,D.P. (디피),"A soldier (An Jun Ho) is assigned to a military defector pursuit unit, tasked with catching deserters.",Kim Bo Tong,Han Jun Hee,"Action, Military, Drama","Military Life, Desertion, Soldier Male Lead, Adapted from a Webtoon, Realistic",,"6.0","Aug 27, 2021","Friday","Netflix",50 min.,15+ - Teens 15 or older,"8.8 (scored by 40,000 users)",#10,#100,150,000,"Netflix"
+`;
+        
+        // ** (이하 JavaScript 로직은 변경 없음) **
+        // 복잡한 CSV 파싱 및 데이터 처리 로직은 그대로 유지합니다.
+
+        /**
+         * CSV 데이터를 처리하고 평점을 정리하여 상위 10개 드라마를 추출하는 함수
+         * @param {string} csvText - 내장된 CSV 파일의 텍스트 내용
+         * @returns {Array<Object>} - 상위 10개 드라마의 제목과 정리된 평점
+         */
+        function processData(csvText) {
+            // CSV 파싱
+            const rows = csvText.trim().split('\n');
+            if (rows.length < 2) return []; // 헤더만 있거나 비어있는 경우
+
+            const headers = rows[0].split(',');
+            const data = [];
+
+            // Title과 Score 인덱스 찾기
+            const titleIndex = headers.indexOf('Title');
+            const scoreIndex = headers.indexOf('Score');
+
+            if (titleIndex === -1 || scoreIndex === -1) {
+                console.error("CSV 헤더에서 'Title' 또는 'Score'를 찾을 수 없습니다.");
+                return [];
+            }
+
+            // 복잡한 CSV 파싱 로직: 따옴표 안의 쉼표를 무시하고 행을 분할
+            // Synopsis와 같은 긴 텍스트 필드를 포함하는 데이터셋에 필수
+            const parseCSVRow = (row) => {
+                const result = [];
+                let currentField = '';
+                let inQuotes = false;
+                
+                for (let i = 0; i < row.length; i++) {
+                    const char = row[i];
+
+                    if (char === '"') {
+                        // 따옴표 처리: 이스케이프된 따옴표 "" 또는 시작/끝 따옴표
+                        if (i > 0 && row[i-1] === '"') {
+                            // 이스케이프된 따옴표 ("")는 문자열 내의 따옴표(")로 처리
+                            currentField += '"';
+                        } else {
+                            inQuotes = !inQuotes;
+                        }
+                    } else if (char === ',' && !inQuotes) {
+                        // 따옴표 밖에 있는 쉼표는 필드 구분자
+                        result.push(currentField.trim());
+                        currentField = '';
+                    } else {
+                        currentField += char;
+                    }
+                }
+                result.push(currentField.trim()); // 마지막 필드 추가
+                return result;
+            };
+
+            for (let i = 1; i < rows.length; i++) {
+                const values = parseCSVRow(rows[i]);
+
+                // 데이터 무결성 검사 (최소한의 필드 수 확인)
+                if (values.length <= Math.max(titleIndex, scoreIndex)) {
+                    continue; 
+                }
+
+                const title = values[titleIndex]?.replace(/"/g, '').trim() || 'N/A';
+                // D.P.의 경우, 원본 데이터에서 "D.P. (디피)"로 되어 있으므로, "D.P."로 단순화합니다.
+                const cleanTitle = title.replace(/\s*\(디피\)\s*/i, '').replace(/\s*\(시즌\s\d+\)\s*/i, '').trim();
+
+
+                const scoreRaw = values[scoreIndex]?.replace(/"/g, '').trim();
+
+                // Score 컬럼 정리: 'X.X (scored by Y users)' 형태에서 숫자 평점만 추출
+                let cleanScore = null;
+                if (scoreRaw) {
+                    const match = scoreRaw.match(/(\d+\.\d+)/);
+                    if (match) {
+                        cleanScore = parseFloat(match[1]);
+                    }
+                }
+
+                // 유효한 평점 (0보다 크거나 같음)만 포함
+                if (cleanScore !== null && cleanScore > 0) {
+                    // D.P. 제목을 "D.P."로 통일
+                    data.push({ Title: cleanTitle, Score: cleanScore });
+                }
+            }
+            
+            // 중복 항목 처리: 평점이 같은 경우 (예: 괴물)는 그대로 두고, D.P.처럼 시즌 등으로 구분된 항목을 통합하여 상위 10개를 다시 계산합니다.
+            // 여기서는 원본 CSV 파일의 데이터 구조를 최대한 존중하여 단순 정렬만 수행합니다.
+
+            // Score 기준으로 내림차순 정렬
+            data.sort((a, b) => b.Score - a.Score);
+
+            // 상위 10개만 반환 (정확한 중복 제거 로직은 복잡하므로, 일단 정렬된 결과를 사용)
+            // 중복 제목이 있는 경우 (예: D.P.), 더 높은 평점의 항목을 사용하도록 필터링을 간소화합니다.
+            const uniqueTitles = new Map();
+            for (const item of data) {
+                if (!uniqueTitles.has(item.Title) || uniqueTitles.get(item.Title).Score < item.Score) {
+                    uniqueTitles.set(item.Title, item);
+                }
+            }
+
+            const topDramas = Array.from(uniqueTitles.values())
+                                .sort((a, b) => b.Score - a.Score)
+                                .slice(0, 10);
+
+            return topDramas;
+        }
+
+        /**
+         * Chart.js를 사용하여 막대 그래프를 그리는 함수
+         * @param {Array<Object>} topDramas - 상위 10개 드라마 데이터
+         */
+        function renderChart(topDramas) {
+            const ctx = document.getElementById('topDramasChart').getContext('2d');
+
+            const labels = topDramas.map(d => d.Title);
+            const scores = topDramas.map(d => d.Score);
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '평점 (Score)', // 데이터셋 레이블
+                        data: scores,
+                        backgroundColor: [
+                            '#4f46e5', // 1위: 보라색 계열
+                            '#6366f1',
+                            '#818cf8',
+                            '#a5b4fc',
+                            '#c7d2fe',
+                            '#d1d5db',
+                            '#e5e7eb',
+                            '#f3f4f6',
+                            '#f9fafb',
+                            '#f9fafb'
+                        ],
+                        borderColor: '#4f46e5',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        hoverBackgroundColor: '#3730a3'
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // 수평 막대 그래프 설정
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            display: false // 범례 숨기기
+                        },
+                        title: {
+                            display: true,
+                            text: '평점 기준 상위 10개 K-드라마', // 차트 제목
+                            font: {
+                                size: 18
+                            },
+                            color: '#1f2937'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `평점: ${context.parsed.x.toFixed(2)}`; // 툴팁 텍스트
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: '평점 (Score)', // X축 제목
+                                font: { size: 14 }
+                            },
+                            beginAtZero: true,
+                            max: 10, // 평점 최대값 10
+                            grid: {
+                                display: true
+                            },
+                            ticks: {
+                                stepSize: 1
+                            }
+                        },
+                        y: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 메인 실행 로직
+        document.addEventListener('DOMContentLoaded', () => {
+            const loading = document.getElementById('loadingMessage');
+            const error = document.getElementById('errorMessage');
+            loading.classList.remove('hidden');
+
+            try {
+                // 내장된 CSV_DATA 변수를 직접 사용하여 데이터 처리 시작
+                const topDramas = processData(CSV_DATA);
+
+                if (topDramas.length === 0) {
+                    throw new Error('데이터를 처리했지만 유효한 드라마 목록을 찾지 못했습니다. 내장된 CSV 데이터를 확인해주세요.');
+                }
+
+                // 그래프 렌더링
+                renderChart(topDramas);
+                
+                // 데이터 처리 성공 후 로딩 메시지 숨기기
+                loading.classList.add('hidden');
+
+            } catch (e) {
+                console.error("시각화 오류:", e);
+                error.textContent = `오류: ${e.message}`;
+                error.classList.remove('hidden');
+            } finally {
+                // 오류 발생 여부와 관계없이 로딩 메시지 숨김
+                if (!error.classList.contains('hidden')) {
+                    loading.classList.add('hidden');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

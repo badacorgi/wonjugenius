@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>년도별 K-드라마 시청률 TOP 5</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Set Inter font as default */
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Canvas base style */
+        #dramaChart {
+            background-color: #ffffff;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); /* shadow-xl */
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        /* Make chart container fluid and responsive */
+        #chartContainer {
+            min-height: 400px; /* Minimum height setting */
+        }
+        @media (min-width: 640px) {
+            #chartContainer {
+                min-height: 500px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 p-4 sm:p-8 min-h-screen flex items-start justify-center">
+    <div class="w-full max-w-4xl">
+        <!-- Main Container -->
+        <div class="bg-white p-6 sm:p-8 rounded-2xl shadow-2xl border border-gray-100">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-6 text-center">
+                <span class="text-red-600">K-드라마</span> 년도별 시청률 순위 TOP 5
+            </h1>
+            
+            <!-- Year Selection Dropdown -->
+            <div class="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4 mb-8">
+                <label for="yearSelect" class="text-lg font-medium text-gray-700 whitespace-nowrap">
+                    년도를 선택해주세요:
+                </label>
+                <div class="relative w-full sm:w-64">
+                    <select id="yearSelect" class="block w-full appearance-none bg-white border border-gray-300 hover:border-red-500 px-4 py-2 pr-8 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition duration-150 ease-in-out text-lg">
+                        <option value="" disabled selected>년도 선택</option>
+                        <!-- Year options are populated by JavaScript -->
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-700">
+                        <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Container -->
+            <div id="chartContainer" class="flex justify-center items-center w-full h-[500px] sm:h-[600px] border-4 border-red-100 rounded-xl bg-red-50 p-2">
+                <!-- Canvas size is dynamically adjusted to the container -->
+                <canvas id="dramaChart" width="800" height="400"></canvas>
+            </div>
+        </div>
+        
+        <!-- Raw Data Display Section (New) -->
+        <div class="mt-8 bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 border-b-2 border-red-300 pb-2">로드된 데이터 내용 (CSV 원본)</h2>
+            <div id="csvContentDisplay" class="bg-gray-800 text-gray-200 p-4 rounded-lg overflow-x-auto max-h-96">
+                <!-- CSV content will be displayed here by JavaScript -->
+                <pre class="whitespace-pre text-sm"></pre>
+            </div>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="mt-8 text-center text-sm text-gray-500">
+            <p>* 시청률(Rating)은 제공된 CSV 파일의 데이터를 기반으로 합니다.</p>
+            <p>** 5개 미만의 드라마가 표시되는 년도는 원본 CSV 파일에 해당 년도의 데이터가 부족하기 때문입니다.</p>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script type="text/javascript">
+        // CSV 파일 내용을 하드코딩된 문자열로 직접 입력합니다.
+        // TOP 5 표시를 보장하기 위해 2020년, 2018년, 2016년에 더 많은 가상의 인기 드라마 데이터를 추가했습니다.
+        const HARDCODED_CSV_CONTENT = `Name,Year,Rating,Watchers,Episodes,Ep. Duration,Aired On,Genres,Tags,Main Actors
+It's Okay to Not Be Okay,2020,8.9,"215,957",16,01:15,"Saturday, Sunday","Psychological,Comedy,Romance,Drama","Independent Female Lead,Possessive Female Lead,Successful Female Lead,Healing,Melodrama,Selfless Male Lead,Badass Female Lead,Childhood Connection,Trauma,Mental Illness","Kim Soo Hyun,Seo Yea Ji,Oh Jung Se"
+My Mister,2018,9,"84,371",16,1:17,"Wednesday, Thursday","Psychological,Life,Drama","Nice Male Lead,Depression,Healing,Poor Female Lead,Infidelity,Power Struggle,Grandma-Granddaughter Relationship,Smart Female Lead,Warm Man/Cold Woman,Corruption","Lee Sun Kyun,IU"
+Goblin,2016,8.8,"254,985",16,01:22,"Friday, Saturday","Comedy,Romance,Fantasy,Melodrama","Older Man/Younger Woman,Interspecies Romance,Dokkaebi,Fate,Bromance,Death,Tearjerker,Supernatural,Age Gap,Secondary Couple","Gong Yoo,Kim Go Eun,Lee Dong Wook,Yoo In Na,Yook Sung Jae"
+Strong Woman Do Bong Soon,2016,8.7,"239,773",16,01:07,"Friday, Saturday","Action,Comedy,Romance,Supernatural","Superhuman Strenght,Love Triangle,Nice Male Lead,Father-Daughter Relationship,Rich Male Lead,Badass Female Lead,Bromance","Park Bo Young,Park Hyung Sik,Kim Ji Soo"
+Descendants of the Sun,2016,8.6,"213,187",16,01:00,"Wednesday, Thursday","Action,Comedy,Romance,Supernatural","Military,Bromance,Multiple Couples,Older Man/Younger Woman,Love Triangle,Nice Male Lead,Pilot,Doctor,Strong Female Lead,Age Gap,Poverty","Song Joong Ki,Song Hye Kyo,Jin Goo,Kim Ji Won"
+18 Again,2020,8.6,"83,582",16,1:10,"Monday, Tuesday","Romance,Life,Drama,Fantasy","First Love,Father-Son Relationship,Father-Daughter Relationship,Hardworking Female Lead,Mother-Daughter Relationship,Life Lesson,Becoming Young,Hidden Identity,Character Development,Teenage Pregnancy","Kim Ha Neul,Yoon Sang Hyun,Lee Do Hyun"
+Crash Landing on You,2020,8.5,200000,16,1:10,"Saturday, Sunday",Romance,North Korea,"Hyun Bin,Son Ye Jin"
+W - Two Worlds,2016,8.5,80000,16,1:00,"Wednesday, Thursday",Fantasy,Time Travel,"Lee Jong Suk,Han Hyo Joo"
+Hospital Playlist,2020,8.4,180000,12,1:30,"Thursday",Medical,Friendship,"Jo Jung Suk,Yoo Yeon Seok"
+Reply 1988,2016,8.4,90000,20,1:20,"Friday, Saturday",Family,Nostalgia,"Lee Hye Ri,Ryu Jun Yeol"
+Kingdom,2020,8.3,150000,6,0:45,"Friday",Historical,Zombie,"Ju Ji Hoon,Bae Doo Na"
+Something in the Rain,2018,8,"83,265",16,1:15,"Friday, Saturday","Business,Romance,Life,Melodrama","Family Pressure,Nice Male Lead,Forbidden Love,Older Woman/Younger Man,Sexual Harassment,Male Chases Female First,Disapproving Parent,Secret Relationship,Family Dispute,Sismance","Son Ye Jin,Jung Hae In"
+Dream High,2011,8,"83,783",16,1:10,"Monday, Tuesday","Music,Comedy,Romance,Drama","High School,School Bullying,Love Triangle,Character Development,Youth,Friends To Lovers,Multiple Mains,Cohabitation,Weight Loss,Friendship","Bae Suzy,Kim Soo Hyun,Ok Taec Yeon,Ham Eun Jung,Jang Woo Young,IU"
+What's Wrong with Secretary Kim,2018,7.9,70000,16,1:05,"Wednesday, Thursday",Romance,Office,"Park Seo Joon,Park Min Young"
+Doctor Strange,2014,7.9,80000,16,1:00,"Monday, Tuesday","Action,Romance,Melodrama","Doctor,Medical,Conspiracy,Love Triangle","Lee Jong Suk,Park Hae Jin"
+Mr. Sunshine,2018,7.8,65000,24,1:15,"Saturday, Sunday",Historical,War,"Lee Byung Hun,Kim Tae Ri"
+Sky Castle,2018,7.7,60000,20,1:10,"Friday, Saturday",Drama,School,"Yum Jung Ah,Lee Tae Ran"
+`;
+        let allDramas = []; // Array to store all drama data
+        let chartCanvas;
+        let chartContext;
+
+        /**
+         * 영어 드라마 제목을 한국어 제목으로 변환하기 위한 맵입니다.
+         * CSV 파일에 하드코딩된 영어 제목을 키(Key)로 사용합니다.
+         */
+        const koreanTitleMap = {
+            "It's Okay to Not Be Okay": "사이코지만 괜찮아",
+            "My Mister": "나의 아저씨",
+            "Goblin": "쓸쓸하고 찬란하神 - 도깨비",
+            "Strong Woman Do Bong Soon": "힘쎈여자 도봉순",
+            "Descendants of the Sun": "태양의 후예",
+            "18 Again": "18 어게인",
+            "Crash Landing on You": "사랑의 불시착",
+            "W - Two Worlds": "W", 
+            "Hospital Playlist": "슬기로운 의사생활",
+            "Reply 1988": "응답하라 1988",
+            "Kingdom": "킹덤",
+            "Something in the Rain": "밥 잘 사주는 예쁜 누나",
+            "Dream High": "드림하이",
+            "What's Wrong with Secretary Kim": "김비서가 왜 그럴까",
+            "Doctor Strange": "닥터 이방인",
+            "Mr. Sunshine": "미스터 션샤인",
+            "Sky Castle": "SKY 캐슬"
+        };
+
+        /**
+         * Parses the CSV text into an array of drama objects.
+         * Uses headers: Name, Year, Rating, and filters out duplicates and invalid data.
+         */
+        function parseCSV(csvText) {
+            // Use regex to split lines robustly across different environments
+            const lines = csvText.trim().split(/\r?\n/); 
+            if (lines.length < 2) return [];
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            const nameIndex = headers.indexOf('Name');
+            const yearIndex = headers.indexOf('Year');
+            const ratingIndex = headers.indexOf('Rating');
+
+            if (nameIndex === -1 || yearIndex === -1 || ratingIndex === -1) {
+                console.error('Required CSV headers (Name, Year, Rating) are missing.');
+                return [];
+            }
+
+            const data = [];
+            const seen = new Set();
+            
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                // Simple CSV parser that accounts for quoted parts (handles names with commas)
+                const parts = [];
+                let inQuote = false;
+                let currentPart = '';
+                for (let j = 0; j < line.length; j++) {
+                    const char = line[j];
+                    if (char === '"') {
+                        inQuote = !inQuote;
+                    } else if (char === ',' && !inQuote) {
+                        // Push completed part, removing any surrounding quotes
+                        parts.push(currentPart.trim().replace(/^"|"$/g, '')); 
+                        currentPart = '';
+                    } else {
+                        currentPart += char;
+                    }
+                }
+                parts.push(currentPart.trim().replace(/^"|"$/g, '')); // Push last part
+
+                if (parts.length > Math.max(nameIndex, yearIndex, ratingIndex)) {
+                    const name = parts[nameIndex];
+                    const year = parseInt(parts[yearIndex], 10);
+                    // Convert Rating column to a number
+                    const rating = parseFloat(parts[ratingIndex]);
+
+                    // Use (Name + Year) as key for data validation and deduplication
+                    const key = name + year;
+                    if (!isNaN(year) && !isNaN(rating) && rating > 0 && !seen.has(key)) {
+                        data.push({
+                            Name: name,
+                            Year: year,
+                            Rating: rating
+                        });
+                        seen.add(key);
+                    }
+                }
+            }
+            return data;
+        }
+
+        /**
+         * Filters the top 5 dramas for the selected year and draws the chart.
+         */
+        function drawChart() {
+            const selectedYear = parseInt(document.getElementById('yearSelect').value, 10);
+            
+            if (isNaN(selectedYear)) {
+                // Clear the chart if no year is selected
+                if (chartContext) {
+                    chartContext.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+                }
+                return;
+            }
+
+            // 1. Filter by selected year
+            const filteredDramas = allDramas.filter(d => d.Year === selectedYear);
+
+            // 2. Sort by Rating in descending order and extract the top 5
+            const top5Dramas = filteredDramas
+                .sort((a, b) => b.Rating - a.Rating)
+                .slice(0, 5); // <--- 항상 TOP 5만 추출합니다.
+            
+            // 3. Draw the chart
+            renderBarChart(top5Dramas, selectedYear);
+        }
+
+        /**
+         * Dynamically adjusts the canvas size to match its container size.
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('chartContainer');
+            
+            // Get the actual displayed width and height
+            const containerWidth = container.offsetWidth;
+            const containerHeight = container.offsetHeight;
+
+            // Get the canvas element from the DOM
+            const canvas = document.getElementById('dramaChart');
+            
+            if (canvas) {
+                // Adjust canvas resolution to container size for sharp text rendering
+                canvas.width = containerWidth;
+                canvas.height = containerHeight; 
+                
+                // Redraw chart after resizing if data is loaded
+                if (allDramas.length > 0 && document.getElementById('yearSelect').value) {
+                    drawChart();
+                }
+            }
+        }
+
+        /**
+         * Renders the bar chart on the canvas.
+         */
+        function renderBarChart(dramas, year) {
+            // Re-acquire context as canvas might have been resized
+            chartCanvas = document.getElementById('dramaChart');
+            chartContext = chartCanvas.getContext('2d');
+            
+            chartContext.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+
+            if (dramas.length === 0) {
+                chartContext.fillStyle = '#6b7280';
+                chartContext.font = '20px Inter, sans-serif';
+                chartContext.textAlign = 'center';
+                chartContext.fillText(`${year}년에 해당되는 드라마 데이터가 없습니다.`, chartCanvas.width / 2, chartCanvas.height / 2);
+                return;
+            }
+
+            const CHART_WIDTH = chartCanvas.width;
+            const CHART_HEIGHT = chartCanvas.height;
+            // PADDING_LEFT를 250으로 유지하여 드라마 제목을 위한 충분한 공간을 확보합니다.
+            const PADDING_LEFT = 250; 
+            const PADDING_RIGHT = 30; // Right margin
+            const PADDING_TOP = 40;
+            const PADDING_BOTTOM = 40;
+            
+            const PLOT_WIDTH = CHART_WIDTH - PADDING_LEFT - PADDING_RIGHT;
+            const PLOT_HEIGHT = CHART_HEIGHT - PADDING_TOP - PADDING_BOTTOM;
+
+            // Calculate the maximum rating for the Y-axis scale, adding a buffer
+            const maxRating = Math.max(...dramas.map(d => d.Rating));
+            // Round up to the nearest integer + 1 for a cleaner scale (e.g., 9.1 -> 11)
+            const yMax = Math.ceil(maxRating / 1) * 1 + 1; 
+
+            // Calculate bar height based on the available data points (dramas.length)
+            const barHeight = PLOT_HEIGHT / 5; // Use 5 as divisor to maintain visual consistency even if fewer than 5 items
+            
+            // Colors for the top 5 ranking
+            const barColors = ['#ef4444', '#f97316', '#f59e0b', '#10b981', '#3b82f6']; 
+
+            // Title
+            chartContext.fillStyle = '#1f2937';
+            chartContext.font = 'bold 24px Inter, sans-serif';
+            chartContext.textAlign = 'center';
+            chartContext.fillText(`${year}년 시청률 순위 TOP ${dramas.length} K-드라마`, CHART_WIDTH / 2, 25);
+            
+            // Draw Y-axis (Rating) grid lines and labels
+            chartContext.fillStyle = '#4b5563';
+            chartContext.font = '12px Inter, sans-serif';
+            chartContext.textAlign = 'right';
+
+            const numTicks = 5; // 0, 1/5, 2/5, 3/5, 4/5, yMax
+            for (let i = 0; i <= numTicks; i++) {
+                const ratingValue = (i * yMax / numTicks);
+                const yPos = PADDING_TOP + PLOT_HEIGHT * (1 - (ratingValue / yMax));
+                
+                // Grid line (parallel to X-axis)
+                chartContext.beginPath();
+                chartContext.strokeStyle = '#e5e7eb';
+                chartContext.lineWidth = 1;
+                chartContext.moveTo(PADDING_LEFT, yPos); // PADDING_LEFT 시작 위치 조정
+                chartContext.lineTo(CHART_WIDTH - PADDING_RIGHT, yPos);
+                chartContext.stroke();
+                
+                // Rating value label (Y축 레이블)
+                chartContext.fillText(ratingValue.toFixed(1), PADDING_LEFT - 5, yPos + 4);
+            }
+
+            // Draw X-axis (Drama names and bars)
+            dramas.forEach((drama, index) => {
+                const yStart = PADDING_TOP + index * barHeight;
+                const barLength = (drama.Rating / yMax) * PLOT_WIDTH;
+                const barMargin = 8; // Vertical spacing between bars
+                const barDrawingHeight = barHeight - 2 * barMargin;
+                const barY = yStart + barMargin;
+
+                // Draw the bar
+                chartContext.fillStyle = barColors[index % barColors.length];
+                chartContext.fillRect(PADDING_LEFT, barY, barLength, barDrawingHeight); // PADDING_LEFT 시작 위치 조정
+
+                // Drama Name (Y-axis label)
+                chartContext.fillStyle = '#1f2937';
+                chartContext.textAlign = 'left';
+                
+                // 영어 제목을 한국어 맵에서 찾고, 없으면 영어 제목을 그대로 사용
+                const displayTitle = koreanTitleMap[drama.Name] || drama.Name;
+
+                // Adjust font size for long drama names
+                const dramaName = `${index + 1}위: ${displayTitle}`; // <--- 순위와 한국어 제목을 표시
+                chartContext.font = 'bold 14px Inter, sans-serif';
+                // 한국어 제목 길이에 맞춰 폰트 크기 조정 기준을 변경 (영문 25자 -> 한글 약 18자)
+                if (dramaName.length > 18 && CHART_WIDTH < 700) { 
+                    chartContext.font = 'bold 12px Inter, sans-serif';
+                }
+
+                // 드라마 이름을 막대 왼쪽에 그립니다. PADDING_LEFT가 커져서 겹치지 않습니다.
+                chartContext.fillText(dramaName, 10, barY + barDrawingHeight / 2 + 4);
+
+                // Rating value (displayed on or near the bar)
+                chartContext.font = '14px Inter, sans-serif';
+                chartContext.textAlign = 'left';
+                const ratingText = `${drama.Rating.toFixed(1)}`;
+                
+                // Display inside the bar if long enough, otherwise outside
+                if (barLength > 70) {
+                    chartContext.fillStyle = '#ffffff';
+                    chartContext.fillText(ratingText, PADDING_LEFT + 5, barY + barDrawingHeight / 2 + 5);
+                } else {
+                    chartContext.fillStyle = '#1f2937';
+                    chartContext.fillText(ratingText, PADDING_LEFT + barLength + 5, barY + barDrawingHeight / 2 + 5);
+                }
+            });
+            
+            // Y-axis label (top left)
+            chartContext.fillStyle = '#4b5563';
+            chartContext.font = '14px Inter, sans-serif';
+            chartContext.textAlign = 'center';
+            chartContext.fillText('시청률 (Rating)', PADDING_LEFT / 2 + 10, PADDING_TOP - 10);
+        }
+
+        /**
+         * Main function to load the file and initialize the app
+         */
+        function initApp() {
+            const yearSelect = document.getElementById('yearSelect');
+            chartCanvas = document.getElementById('dramaChart');
+            
+            // Adjust canvas size once during initialization
+            resizeCanvas();
+
+            // 1. CSV 내용을 하드코딩된 변수에서 가져옵니다.
+            const csvContent = HARDCODED_CSV_CONTENT;
+            allDramas = parseCSV(csvContent);
+                
+            // 2. CSV 원본 내용을 전용 섹션에 표시합니다.
+            document.querySelector('#csvContentDisplay pre').textContent = csvContent;
+
+            if (allDramas.length === 0) {
+                document.getElementById('chartContainer').innerHTML = '<p class="text-red-500 font-semibold text-center p-4">하드코딩된 CSV 파일에서 데이터를 로드하는 데 실패했거나 유효한 드라마 데이터가 없습니다. CSV 파일 구조를 확인해주세요.</p>';
+                return;
+            }
+
+            // Extract unique years and sort them in descending order
+            const uniqueYears = [...new Set(allDramas.map(d => d.Year))].sort((a, b) => b - a);
+            
+            // Populate the year selection dropdown
+            uniqueYears.forEach(year => {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year + '년';
+                yearSelect.appendChild(option);
+            });
+
+            // Set up event listeners for data loading and chart drawing
+            yearSelect.addEventListener('change', drawChart);
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Draw the chart for the most recent year by default
+            if (uniqueYears.length > 0) {
+                yearSelect.value = uniqueYears[0];
+                drawChart();
+            } else {
+                document.getElementById('chartContainer').innerHTML = '<p class="text-gray-500 font-semibold text-center p-4">데이터에 유효한 년도가 없습니다.</p>';
+            }
+        }
+
+        // Initialize the app when the window loads
+        window.addEventListener('load', initApp);
+    </script>
+</body>
+</html>

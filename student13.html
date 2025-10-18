@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>학생 웰빙 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+  <body class="bg-slate-100">
+    <div class="min-h-screen text-slate-800 font-sans p-4 sm:p-6 lg:p-8">
+      <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+          <h1 class="text-3xl sm:text-4xl font-bold text-slate-900">학생 웰빙 대시보드</h1>
+          <p class="text-slate-600 mt-2 text-lg">수면의 질과 일상 생활의 연관성을 분석하세요.</p>
+        </header>
+
+        <main>
+          <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-center">분석할 수면의 질 등급을 선택하세요</h2>
+            <div id="filter-buttons" class="flex flex-wrap justify-center gap-3">
+              <!-- Buttons will be dynamically inserted here -->
+            </div>
+          </div>
+
+          <div id="charts-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <!-- Charts will be dynamically inserted here -->
+          </div>
+          
+          <div id="message-container" class="text-center py-12 bg-white rounded-xl shadow-lg" style="display: none;">
+             <p class="text-xl text-slate-500"></p>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script type="module">
+      // --- Constants ---
+      const RAW_CSV_DATA = `Kindly Rate your Sleep Quality 😴,How many times a week do you suffer headaches 🤕?,How would you rate you academic performance 👩‍🎓?,how would you rate your study load?,How many times a week you practice extracurricular activities 🎾?,How would you rate your stress levels?
+3,1,3,4,2,3
+4,1,2,3,3,2
+2,1,2,1,4,4
+3,2,3,2,3,3
+2,3,1,5,5,3
+3,1,3,2,1,1
+3,5,1,4,3,5
+4,3,1,4,1,1
+2,1,4,4,5,1
+1,2,3,2,5,2
+2,3,5,5,2,4
+3,1,5,1,4,1
+2,3,3,4,4,3
+4,1,4,4,1,1
+4,1,3,2,5,2
+2,3,3,5,3,4
+3,1,3,3,3,4
+1,1,1,1,1,2
+2,1,3,1,2,3
+2,3,3,2,3,4
+3,4,2,2,1,2
+3,3,4,4,3,3
+2,1,2,3,2,2
+3,1,4,4,2,3
+5,1,4,2,1,1
+3,1,3,2,2,1
+5,1,5,1,5,5
+5,5,5,1,1,1
+2,3,3,1,1,2
+3,4,2,1,3,1
+5,1,3,5,5,5
+5,2,3,2,3,4
+5,5,4,5,2,5
+2,3,4,1,2,2
+4,1,5,4,5,2
+5,1,4,3,2,5
+4,1,1,2,4,5
+3,2,3,1,1,3
+3,4,4,5,3,1
+3,1,4,4,4,3
+4,4,3,2,2,2
+4,1,4,5,1,5
+4,2,3,3,5,4
+2,1,4,4,1,3
+5,1,4,5,4,5
+4,1,3,2,5,4
+2,1,4,4,1,4
+4,3,3,2,2,2
+3,3,4,4,4,3
+1,1,1,2,3,1
+5,1,5,1,3,3
+1,1,5,1,5,1
+3,2,3,2,5,2
+3,1,4,3,1,3
+2,3,4,2,3,2
+3,2,4,5,4,5
+3,1,3,3,3,3
+3,2,4,3,3,3
+5,2,4,4,4,2
+4,1,4,3,3,1
+5,2,3,1,1,4
+3,2,5,4,2,4
+4,3,3,4,2,2
+3,4,3,5,5,5
+4,3,2,2,4,1
+1,3,3,2,2,4
+3,3,5,3,4,1
+4,1,5,3,2,3
+2,5,2,1,2,1
+3,5,2,1,1,1
+3,1,4,1,1,4
+2,1,4,3,1,2
+4,1,3,1,1,4
+4,2,5,1,5,1
+3,5,3,2,3,5
+4,1,3,2,1,4
+2,3,4,2,5,3
+3,2,3,4,1,5
+4,2,4,3,5,3
+2,4,3,4,5,4
+4,3,5,2,1,3
+3,1,3,1,2,2
+1,2,3,3,1,4
+3,3,1,1,1,1
+2,1,2,4,3,3
+4,2,3,3,1,4
+2,3,3,2,5,2
+4,4,2,3,1,3
+3,2,4,5,1,5
+1,3,2,2,1,1
+2,2,2,4,2,3
+3,2,3,1,1,5
+3,1,4,2,1,3
+4,1,4,1,1,2
+5,5,3,1,1,1
+3,1,4,4,3,3
+4,3,4,4,3,5
+3,2,4,2,3,4
+3,2,3,5,4,3
+3,2,4,2,3,1
+2,4,3,2,1,2
+2,3,5,1,5,2
+3,4,3,5,2,5
+5,1,5,5,5,4
+3,1,3,4,2,3
+4,1,2,3,3,2
+2,1,2,1,4,4
+3,2,3,2,3,3
+2,3,1,5,5,3
+3,1,3,2,1,1
+3,5,1,4,3,5
+4,3,1,4,1,1
+2,1,4,4,5,1
+1,2,3,2,5,2
+2,3,5,5,2,4
+3,1,5,1,4,1
+2,3,3,4,4,3
+4,1,4,4,1,1
+4,1,3,2,5,2
+2,3,3,5,3,4
+3,1,3,3,3,4
+1,1,1,1,1,2
+2,1,3,1,2,3
+2,3,3,2,3,4
+3,4,2,2,1,2
+3,3,4,4,3,3
+2,1,2,3,2,2
+3,1,4,4,2,3
+5,1,4,2,1,1
+3,1,3,2,2,1
+5,1,5,1,5,5
+5,5,5,1,1,1
+2,3,3,1,1,2
+3,4,2,1,3,1
+5,1,3,5,5,5
+5,2,3,2,3,4
+5,5,4,5,2,5
+2,3,4,1,2,2
+4,1,5,4,5,2
+5,1,4,3,2,5
+4,1,1,2,4,5
+3,2,3,1,1,3
+3,4,4,5,3,1
+3,1,4,4,4,3
+4,4,3,2,2,2
+4,1,4,5,1,5
+4,2,3,3,5,4
+2,1,4,4,1,3
+5,1,4,5,4,5
+4,1,3,2,5,4
+2,1,4,4,1,4
+4,3,3,2,2,2
+3,3,4,4,4,3
+1,1,1,2,3,1
+5,1,5,1,3,3
+1,1,5,1,5,1
+3,2,3,2,5,2
+3,1,4,3,1,3
+2,3,4,2,3,2
+3,2,4,5,4,5
+3,1,3,3,3,3
+3,2,4,3,3,3
+5,2,4,4,4,2
+4,1,4,3,3,1
+5,2,3,1,1,4
+3,2,5,4,2,4
+4,3,3,4,2,2
+3,4,3,5,5,5
+4,3,2,2,4,1
+1,3,3,2,2,4
+3,3,5,3,4,1
+4,1,5,3,2,3
+2,5,2,1,2,1
+3,5,2,1,1,1
+3,1,4,1,1,4
+2,1,4,3,1,2
+4,1,3,1,1,4
+4,2,5,1,5,1
+3,5,3,2,3,5
+4,1,3,2,1,4
+2,3,4,2,5,3
+3,2,3,4,1,5
+4,2,4,3,5,3
+2,4,3,4,5,4
+4,3,5,2,1,3
+3,1,3,1,2,2
+1,2,3,3,1,4
+3,3,1,1,1,1
+2,1,2,4,3,3
+4,2,3,3,1,4
+2,3,3,2,5,2
+4,4,2,3,1,3
+3,2,4,5,1,5
+1,3,2,2,1,1
+2,2,2,4,2,3
+3,2,3,1,1,5
+3,1,4,2,1,3
+4,1,4,1,1,2
+5,5,3,1,1,1
+3,1,4,4,3,3
+4,3,4,4,3,5
+3,2,4,2,3,4
+3,2,3,5,4,3
+3,2,4,2,3,1
+2,4,3,2,1,2
+2,3,5,1,5,2
+3,4,3,5,2,5
+5,1,5,5,5,4
+3,1,3,4,2,3
+4,1,2,3,3,2
+2,1,2,1,4,4
+3,2,3,2,3,3
+2,3,1,5,5,3
+3,1,3,2,1,1
+3,5,1,4,3,5
+4,3,1,4,1,1
+2,1,4,4,5,1
+1,2,3,2,5,2
+2,3,5,5,2,4
+3,1,5,1,4,1
+2,3,3,4,4,3
+4,1,4,4,1,1
+4,1,3,2,5,2
+2,3,3,5,3,4
+3,1,3,3,3,4
+1,1,1,1,1,2
+2,1,3,1,2,3
+2,3,3,2,3,4
+3,4,2,2,1,2
+3,3,4,4,3,3
+2,1,2,3,2,2
+3,1,4,4,2,3
+5,1,4,2,1,1
+3,1,3,2,2,1
+5,1,5,1,5,5
+5,5,5,1,1,1
+2,3,3,1,1,2
+3,4,2,1,3,1
+5,1,3,5,5,5
+5,2,3,2,3,4
+5,5,4,5,2,5
+2,3,4,1,2,2
+4,1,5,4,5,2
+5,1,4,3,2,5
+4,1,1,2,4,5
+3,2,3,1,1,3
+3,4,4,5,3,1
+3,1,4,4,4,3
+4,4,3,2,2,2
+4,1,4,5,1,5
+4,2,3,3,5,4
+2,1,4,4,1,3
+5,1,4,5,4,5
+4,1,3,2,5,4
+2,1,4,4,1,4
+4,3,3,2,2,2
+3,3,4,4,4,3
+1,1,1,2,3,1
+5,1,5,1,3,3
+1,1,5,1,5,1
+3,2,3,2,5,2
+3,1,4,3,1,3
+2,3,4,2,3,2
+3,2,4,5,4,5
+3,1,3,3,3,3
+3,2,4,3,3,3
+5,2,4,4,4,2
+4,1,4,3,3,1
+5,2,3,1,1,4
+3,2,5,4,2,4
+4,3,3,4,2,2
+3,4,3,5,5,5
+4,3,2,2,4,1
+1,3,3,2,2,4
+3,3,5,3,4,1
+4,1,5,3,2,3
+2,5,2,1,2,1
+3,5,2,1,1,1
+3,1,4,1,1,4
+2,1,4,3,1,2
+4,1,3,1,1,4
+4,2,5,1,5,1
+3,5,3,2,3,5
+4,1,3,2,1,4
+2,3,4,2,5,3
+3,2,3,4,1,5
+4,2,4,3,5,3
+2,4,3,4,5,4
+4,3,5,2,1,3
+3,1,3,1,2,2
+1,2,3,3,1,4
+3,3,1,1,1,1
+2,1,2,4,3,3
+4,2,3,3,1,4
+2,3,3,2,5,2
+4,4,2,3,1,3
+3,2,4,5,1,5
+1,3,2,2,1,1
+2,2,2,4,2,3
+3,2,3,1,1,5
+3,1,4,2,1,3
+4,1,4,1,1,2
+5,5,3,1,1,1
+3,1,4,4,3,3
+4,3,4,4,3,5
+3,2,4,2,3,4
+3,2,3,5,4,3
+3,2,4,2,3,1
+2,4,3,2,1,2
+2,3,5,1,5,2
+3,4,3,5,2,5
+5,1,5,5,5,4
+3,1,3,4,2,3
+4,1,2,3,3,2
+2,1,2,1,4,4
+3,2,3,2,3,3
+2,3,1,5,5,3
+3,1,3,2,1,1
+3,5,1,4,3,5
+4,3,1,4,1,1
+2,1,4,4,5,1
+1,2,3,2,5,2
+2,3,5,5,2,4
+3,1,5,1,4,1
+2,3,3,4,4,3
+4,1,4,4,1,1
+4,1,3,2,5,2
+2,3,3,5,3,4
+3,1,3,3,3,4
+1,1,1,1,1,2
+2,1,3,1,2,3
+2,3,3,2,3,4
+3,4,2,2,1,2
+3,3,4,4,3,3
+2,1,2,3,2,2
+3,1,4,4,2,3
+5,1,4,2,1,1
+3,1,3,2,2,1
+5,1,5,1,5,5
+5,5,5,1,1,1
+2,3,3,1,1,2
+3,4,2,1,3,1
+5,1,3,5,5,5
+5,2,3,2,3,4
+5,5,4,5,2,5
+2,3,4,1,2,2
+4,1,5,4,5,2
+5,1,4,3,2,5
+4,1,1,2,4,5
+3,2,3,1,1,3
+3,4,4,5,3,1
+3,1,4,4,4,3
+4,4,3,2,2,2
+4,1,4,5,1,5
+4,2,3,3,5,4
+2,1,4,4,1,3
+5,1,4,5,4,5
+4,1,3,2,5,4
+2,1,4,4,1,4
+4,3,3,2,2,2
+3,3,4,4,4,3
+1,1,1,2,3,1
+5,1,5,1,3,3
+1,1,5,1,5,1
+3,2,3,2,5,2
+3,1,4,3,1,3
+2,3,4,2,3,2
+3,2,4,5,4,5
+3,1,3,3,3,3
+3,2,4,3,3,3
+5,2,4,4,4,2
+4,1,4,3,3,1
+5,2,3,1,1,4
+3,2,5,4,2,4
+4,3,3,4,2,2
+3,4,3,5,5,5
+4,3,2,2,4,1
+1,3,3,2,2,4
+3,3,5,3,4,1
+4,1,5,3,2,3
+2,5,2,1,2,1
+3,5,2,1,1,1
+3,1,4,1,1,4
+2,1,4,3,1,2
+4,1,3,1,1,4
+4,2,5,1,5,1
+3,5,3,2,3,5
+4,1,3,2,1,4
+2,3,4,2,5,3
+3,2,3,4,1,5
+4,2,4,3,5,3
+2,4,3,4,5,4
+4,3,5,2,1,3
+3,1,3,1,2,2
+1,2,3,3,1,4
+3,3,1,1,1,1
+2,1,2,4,3,3
+4,2,3,3,1,4
+2,3,3,2,5,2
+4,4,2,3,1,3
+3,2,4,5,1,5
+1,3,2,2,1,1
+2,2,2,4,2,3
+3,2,3,1,1,5
+3,1,4,2,1,3
+4,1,4,1,1,2
+5,5,3,1,1,1
+3,1,4,4,3,3
+4,3,4,4,3,5
+3,2,4,2,3,4
+3,2,3,5,4,3
+3,2,4,2,3,1
+2,4,3,2,1,2
+2,3,5,1,5,2
+3,4,3,5,2,5
+5,1,5,5,5,4`;
+
+      const METRICS = {
+        headaches: '주간 두통 빈도 🤕',
+        academicPerformance: '학업 성취도 👩‍🎓',
+        studyLoad: '학업 부담',
+        extracurricular: '주간 과외 활동 🎾',
+        stress: '스트레스 수준',
+      };
+
+      const HEADER_MAPPING = {
+        'Kindly Rate your Sleep Quality 😴': 'sleepQuality',
+        'How many times a week do you suffer headaches 🤕?': 'headaches',
+        'How would you rate you academic performance 👩‍🎓?': 'academicPerformance',
+        'how would you rate your study load?': 'studyLoad',
+        'How many times a week you practice extracurricular activities 🎾?': 'extracurricular',
+        'How would you rate your stress levels?': 'stress',
+      };
+
+      const COLORS = ['#6366F1', '#818CF8', '#A5B4FC', '#C7D2FE', '#E0E7FF'];
+
+      const parseCsvData = (csvString) => {
+          const lines = csvString.trim().split('\n');
+          if (lines.length < 2) return [];
+
+          const headerLine = lines[0].trim();
+          const headers = headerLine.split(',').map(h => h.trim());
+          
+          const mappedHeaders = headers.map(h => HEADER_MAPPING[h]);
+
+          if (mappedHeaders.some(h => !h)) {
+              console.error("CSV header mismatch!");
+              return [];
+          }
+
+          const dataRows = lines.slice(1);
+
+          return dataRows
+              .map(line => {
+                  const values = line.split(',');
+                  if (values.length !== headers.length) {
+                      return null;
+                  }
+                  
+                  const entry = {};
+                  let isValid = true;
+                  
+                  mappedHeaders.forEach((key, index) => {
+                      const numValue = parseInt(values[index], 10);
+                      if (isNaN(numValue)) {
+                          isValid = false;
+                      }
+                      if (key) {
+                          entry[key] = numValue;
+                      }
+                  });
+                  
+                  return isValid ? entry : null;
+              })
+              .filter(entry => entry !== null);
+      };
+
+      // --- State and DOM elements ---
+      let selectedSleepQuality = 3;
+      const allData = parseCsvData(RAW_CSV_DATA);
+      const sleepQualityOptions = [...new Set(allData.map(d => d.sleepQuality))].sort((a, b) => a - b);
+      let chartInstances = [];
+
+      const filterButtonsContainer = document.getElementById('filter-buttons');
+      const chartsContainer = document.getElementById('charts-container');
+      const messageContainer = document.getElementById('message-container');
+
+      // --- Functions ---
+      const renderCharts = () => {
+          // 1. Destroy old charts
+          chartInstances.forEach(chart => chart.destroy());
+          chartInstances = [];
+          chartsContainer.innerHTML = '';
+
+          // 2. Filter data
+          const filteredData = allData.filter(item => item.sleepQuality === selectedSleepQuality);
+          
+          // 3. Handle empty data
+          if (filteredData.length === 0) {
+              chartsContainer.style.display = 'none';
+              messageContainer.style.display = 'block';
+              messageContainer.querySelector('p').textContent = '이 선택에 대한 데이터가 없습니다.';
+              return;
+          }
+          
+          chartsContainer.style.display = 'grid';
+          messageContainer.style.display = 'none';
+
+          // 4. Process and render new charts
+          Object.keys(METRICS).forEach((metricKey) => {
+              const total = filteredData.reduce((sum, item) => sum + item[metricKey], 0);
+              const average = (total / filteredData.length).toFixed(2);
+              
+              const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+              filteredData.forEach(item => {
+                  if (counts[item[metricKey]] !== undefined) {
+                      counts[item[metricKey]]++;
+                  }
+              });
+
+              const isFrequencyMetric = metricKey === 'headaches' || metricKey === 'extracurricular';
+              const unit = isFrequencyMetric ? '회' : '점';
+              const averageLabel = isFrequencyMetric ? '평균 횟수' : '평균 점수';
+
+              const distribution = Object.entries(counts)
+                  .map(([name, value]) => ({ name: `${name}${unit}`, value }))
+                  .filter(item => item.value > 0);
+
+              // Create chart card HTML
+              const card = document.createElement('div');
+              card.className = "bg-white rounded-xl shadow-lg p-4 sm:p-6 flex flex-col";
+              card.innerHTML = `
+                  <h3 class="text-lg font-bold text-slate-800 text-center mb-2">${METRICS[metricKey]}</h3>
+                  <p class="text-center text-3xl font-extrabold text-indigo-600 mb-4">${average}</p>
+                  <p class="text-center text-sm text-slate-500 mb-4 -mt-3">${averageLabel}</p>
+                  <div class="flex-grow w-full h-64">
+                      <canvas id="chart-${metricKey}"></canvas>
+                  </div>
+              `;
+              chartsContainer.appendChild(card);
+
+              // Render chart using Chart.js
+              const ctx = document.getElementById(`chart-${metricKey}`).getContext('2d');
+              const newChart = new Chart(ctx, {
+                  type: 'pie',
+                  data: {
+                      labels: distribution.map(d => d.name),
+                      datasets: [{
+                          label: '응답',
+                          data: distribution.map(d => d.value),
+                          backgroundColor: distribution.map((_, idx) => COLORS[idx % COLORS.length]),
+                          borderColor: '#fff',
+                          borderWidth: 2
+                      }]
+                  },
+                  options: {
+                      responsive: true,
+                      maintainAspectRatio: false,
+                      plugins: {
+                          legend: {
+                              position: 'bottom',
+                              labels: {
+                                  font: { size: 14 }
+                              }
+                          },
+                          tooltip: {
+                              callbacks: {
+                                  label: function(context) {
+                                      let label = context.dataset.label || '';
+                                      if (label) {
+                                          label += ': ';
+                                      }
+                                      if (context.parsed !== null) {
+                                          label += `${context.parsed} 응답`;
+                                      }
+                                      return label;
+                                  }
+                              }
+                          }
+                      }
+                  }
+              });
+              chartInstances.push(newChart);
+          });
+      };
+
+      const updateButtonStyles = () => {
+          const buttons = filterButtonsContainer.querySelectorAll('button');
+          buttons.forEach(button => {
+              const quality = parseInt(button.dataset.quality, 10);
+              if (quality === selectedSleepQuality) {
+                  button.className = 'px-6 py-2 text-lg font-medium rounded-full transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 bg-indigo-600 text-white shadow-md';
+              } else {
+                  button.className = 'px-6 py-2 text-lg font-medium rounded-full transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 bg-slate-200 text-slate-700 hover:bg-indigo-200';
+              }
+          });
+      };
+
+      const renderButtons = () => {
+          filterButtonsContainer.innerHTML = sleepQualityOptions.map(quality => `
+              <button
+                  data-quality="${quality}"
+                  class="px-6 py-2 text-lg font-medium rounded-full transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              >
+                  ${quality} 😴
+              </button>
+          `).join('');
+          
+          filterButtonsContainer.addEventListener('click', (e) => {
+              const target = e.target;
+              if (target.tagName === 'BUTTON') {
+                  const quality = parseInt(target.dataset.quality, 10);
+                  if (selectedSleepQuality !== quality) {
+                      selectedSleepQuality = quality;
+                      updateButtonStyles();
+                      renderCharts();
+                  }
+              }
+          });
+      };
+
+      // --- Initial Render ---
+      const init = () => {
+          if(!allData || allData.length === 0) {
+              chartsContainer.style.display = 'none';
+              messageContainer.style.display = 'block';
+              messageContainer.querySelector('p').textContent = '데이터를 불러오지 못했습니다.';
+              return;
+          }
+          renderButtons();
+          updateButtonStyles();
+          renderCharts();
+      };
+
+      init();
+    </script>
+  </body>
+</html>

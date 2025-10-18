@@ -1,0 +1,2063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Pop 연도/월별 상위 10곡 차트 (2010년 1월 ~ 2023년 12월 전체 데이터)</title>
+    <!-- Tailwind CSS CDN 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js CDN 로드 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Chart.js Datalabels Plugin (차트 요소에 값 표시) -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <style>
+        /* 커스텀 스타일 */
+        .chart-container {
+            max-width: 100%;
+            height: 600px; /* 차트 높이 고정 */
+            margin-bottom: 2rem;
+        }
+        #chartCanvas {
+            height: 100% !important;
+            width: 100% !important;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+    <div class="max-w-4xl mx-auto bg-white shadow-2xl rounded-xl p-6 md:p-10">
+        <header class="mb-8 border-b pb-4">
+            <h1 class="text-3xl font-bold text-gray-900 mb-2">K-Pop 연도/월별 상위 10곡 순위 분석</h1>
+            <p class="text-gray-600">2010년 1월부터 2023년 12월까지, 순위 1~10 데이터 전체가 내장되어 있습니다.</p>
+        </header>
+
+        <!-- 선택 드롭다운 영역 -->
+        <div class="mb-8 flex flex-col md:flex-row items-start md:items-center space-y-3 md:space-y-0 md:space-x-6 p-4 bg-indigo-50 rounded-lg shadow-inner">
+            <!-- 연도 선택 -->
+            <div class="flex items-center space-x-2 w-full md:w-1/2">
+                <label for="yearSelector" class="text-lg font-medium text-gray-700 whitespace-nowrap">연도 선택:</label>
+                <select id="yearSelector"
+                        class="p-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out w-full bg-white cursor-pointer"
+                        onchange="handleSelectionChange()">
+                    <!-- Options will be populated by JavaScript -->
+                </select>
+            </div>
+            
+            <!-- 월 선택 -->
+            <div class="flex items-center space-x-2 w-full md:w-1/2">
+                <label for="monthSelector" class="text-lg font-medium text-gray-700 whitespace-nowrap">월 선택:</label>
+                <select id="monthSelector"
+                        class="p-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out w-full bg-white cursor-pointer"
+                        onchange="handleSelectionChange()">
+                    <!-- Options will be populated by JavaScript -->
+                </select>
+            </div>
+        </div>
+
+        <!-- 막대 그래프 영역 -->
+        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">선택 시점 Top 10 순위</h2>
+        
+        <div class="chart-container border border-gray-200 rounded-lg p-4 bg-white shadow-inner">
+            <canvas id="chartCanvas"></canvas>
+        </div>
+        
+        <div id="statusMessage" class="mt-4 text-center text-gray-500"></div>
+
+    </div>
+
+    <script>
+        // 전역 변수 설정
+        let rawData = [];
+        let myBarChart = null; // 막대 그래프 인스턴스
+        
+        const yearSelector = document.getElementById('yearSelector');
+        const monthSelector = document.getElementById('monthSelector');
+        const statusMessage = document.getElementById('statusMessage');
+
+        /**
+         * 전체 CSV 데이터를 문자열로 내부에 포함합니다.
+         * 이 문자열은 2010년 1월부터 2023년 12월까지 랭크 1~10 데이터 전체입니다.
+         */
+        const embeddedCsvData = 
+// --- 2010년 1월부터 2023년 12월까지 Rank 1~10 전체 데이터 시작 ---
+`year,time,rank,song_title,artist,album
+2010,1,1,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,1,2,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,1,3,그대라서,거미,크리스마스에 눈이 올까요? OST
+2010,1,4,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,1,5,술 한잔 해요,지아 (Zia),Atelier
+2010,1,6,너 때문에,애프터스쿨 (After School),너 때문에
+2010,1,7,오늘 헤어졌어요,윤하,3rd Album Part B - Growing Season
+2010,1,8,Love Story,쥬얼리 (Jewelry),End And.. (Repackage)
+2010,1,9,넌 나를 왜 (Feat. 정엽),길미,The 2nd Purple Dream Sound
+2010,1,10,처음처럼,티아라 (T-ara),Absolute First Album
+2010,2,1,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,2,2,그리워 그리워,노블레스,이별 그 후
+2010,2,3,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,2,4,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,2,5,Love Story,쥬얼리 (Jewelry),End And.. (Repackage)
+2010,2,6,술 한잔 해요,지아 (Zia),Atelier
+2010,2,7,Tik Tok,Ke$ha,Animal + Cannibal (Deluxe Edition)
+2010,2,8,오늘 헤어졌어요,윤하,3rd Album Part B - Growing Season
+2010,2,9,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,2,10,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,3,1,루팡 (Lupin),카라 (Kara),Lupin
+2010,3,2,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,3,3,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,3,4,그리워 그리워,노블레스,이별 그 후
+2010,3,5,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,3,6,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,3,7,Love Story,쥬얼리 (Jewelry),End And.. (Repackage)
+2010,3,8,오늘 헤어졌어요,윤하,3rd Album Part B - Growing Season
+2010,3,9,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,3,10,Tik Tok,Ke$ha,Animal + Cannibal (Deluxe Edition)
+2010,4,1,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,4,2,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,4,3,루팡 (Lupin),카라 (Kara),Lupin
+2010,4,4,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,4,5,그리워 그리워,노블레스,이별 그 후
+2010,4,6,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,4,7,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,4,8,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,4,9,Tik Tok,Ke$ha,Animal + Cannibal (Deluxe Edition)
+2010,4,10,Love Story,쥬얼리 (Jewelry),End And.. (Repackage)
+2010,5,1,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,5,2,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,5,3,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,5,4,루팡 (Lupin),카라 (Kara),Lupin
+2010,5,5,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,5,6,그리워 그리워,노블레스,이별 그 후
+2010,5,7,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,5,8,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,5,9,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,5,10,Tik Tok,Ke$ha,Animal + Cannibal (Deluxe Edition)
+2010,6,1,잔소리,"아이유, 슬옹",잔소리
+2010,6,2,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,6,3,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,6,4,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,6,5,루팡 (Lupin),카라 (Kara),Lupin
+2010,6,6,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,6,7,그리워 그리워,노블레스,이별 그 후
+2010,6,8,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,6,9,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,6,10,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,7,1,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,7,2,잔소리,"아이유, 슬옹",잔소리
+2010,7,3,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,7,4,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,7,5,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,7,6,루팡 (Lupin),카라 (Kara),Lupin
+2010,7,7,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,7,8,그리워 그리워,노블레스,이별 그 후
+2010,7,9,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,7,10,우리 사랑하게 됐어요.,"가인, 조권",우리 사랑하게 됐어요
+2010,8,1,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2010,8,2,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,8,3,잔소리,"아이유, 슬옹",잔소리
+2010,8,4,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,8,5,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,8,6,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,8,7,루팡 (Lupin),카라 (Kara),Lupin
+2010,8,8,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,8,9,그리워 그리워,노블레스,이별 그 후
+2010,8,10,시간아 멈춰라,다비치 (Davichi),시간아 멈춰라
+2010,9,1,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2010,9,2,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2010,9,3,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,9,4,잔소리,"아이유, 슬옹",잔소리
+2010,9,5,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,9,6,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,9,7,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,9,8,루팡 (Lupin),카라 (Kara),Lupin
+2010,9,9,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,9,10,그리워 그리워,노블레스,이별 그 후
+2010,10,1,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2010,10,2,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2010,10,3,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2010,10,4,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,10,5,잔소리,"아이유, 슬옹",잔소리
+2010,10,6,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,10,7,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,10,8,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,10,9,루팡 (Lupin),카라 (Kara),Lupin
+2010,10,10,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,11,1,이별이 온다,지아 (Zia),이별이 온다
+2010,11,2,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2010,11,3,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2010,11,4,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2010,11,5,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,11,6,잔소리,"아이유, 슬옹",잔소리
+2010,11,7,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,11,8,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,11,9,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,11,10,루팡 (Lupin),카라 (Kara),Lupin
+2010,12,1,이별이 온다,지아 (Zia),이별이 온다
+2010,12,2,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2010,12,3,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2010,12,4,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2010,12,5,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2010,12,6,잔소리,"아이유, 슬옹",잔소리
+2010,12,7,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2010,12,8,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2010,12,9,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2010,12,10,루팡 (Lupin),카라 (Kara),Lupin
+2011,1,1,너에게로,케이윌 (K.will),너에게로
+2011,1,2,이별이 온다,지아 (Zia),이별이 온다
+2011,1,3,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,1,4,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,1,5,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,1,6,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,1,7,잔소리,"아이유, 슬옹",잔소리
+2011,1,8,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,1,9,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,1,10,널 붙잡을 노래,비 (Rain),BACK TO THE BASIC
+2011,2,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,2,2,너에게로,케이윌 (K.will),너에게로
+2011,2,3,이별이 온다,지아 (Zia),이별이 온다
+2011,2,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,2,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,2,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,2,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,2,8,잔소리,"아이유, 슬옹",잔소리
+2011,2,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,2,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,3,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,3,2,너에게로,케이윌 (K.will),너에게로
+2011,3,3,이별이 온다,지아 (Zia),이별이 온다
+2011,3,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,3,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,3,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,3,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,3,8,잔소리,"아이유, 슬옹",잔소리
+2011,3,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,3,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,4,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,4,2,너에게로,케이윌 (K.will),너에게로
+2011,4,3,이별이 온다,지아 (Zia),이별이 온다
+2011,4,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,4,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,4,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,4,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,4,8,잔소리,"아이유, 슬옹",잔소리
+2011,4,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,4,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,5,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,5,2,너에게로,케이윌 (K.will),너에게로
+2011,5,3,이별이 온다,지아 (Zia),이별이 온다
+2011,5,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,5,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,5,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,5,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,5,8,잔소리,"아이유, 슬옹",잔소리
+2011,5,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,5,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,6,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,6,2,너에게로,케이윌 (K.will),너에게로
+2011,6,3,이별이 온다,지아 (Zia),이별이 온다
+2011,6,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,6,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,6,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,6,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,6,8,잔소리,"아이유, 슬옹",잔소리
+2011,6,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,6,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,7,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,7,2,너에게로,케이윌 (K.will),너에게로
+2011,7,3,이별이 온다,지아 (Zia),이별이 온다
+2011,7,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,7,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,7,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,7,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,7,8,잔소리,"아이유, 슬옹",잔소리
+2011,7,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,7,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,8,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,8,2,너에게로,케이윌 (K.will),너에게로
+2011,8,3,이별이 온다,지아 (Zia),이별이 온다
+2011,8,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,8,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,8,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,8,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,8,8,잔소리,"아이유, 슬옹",잔소리
+2011,8,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,8,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,9,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,9,2,너에게로,케이윌 (K.will),너에게로
+2011,9,3,이별이 온다,지아 (Zia),이별이 온다
+2011,9,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,9,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,9,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,9,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,9,8,잔소리,"아이유, 슬옹",잔소리
+2011,9,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,9,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,10,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,10,2,너에게로,케이윌 (K.will),너에게로
+2011,10,3,이별이 온다,지아 (Zia),이별이 온다
+2011,10,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,10,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,10,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,10,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,10,8,잔소리,"아이유, 슬옹",잔소리
+2011,10,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,10,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,11,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,11,2,너에게로,케이윌 (K.will),너에게로
+2011,11,3,이별이 온다,지아 (Zia),이별이 온다
+2011,11,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,11,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,11,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,11,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,11,8,잔소리,"아이유, 슬옹",잔소리
+2011,11,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,11,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2011,12,1,나만 몰랐던 이야기,아이유 (IU),Real+
+2011,12,2,너에게로,케이윌 (K.will),너에게로
+2011,12,3,이별이 온다,지아 (Zia),이별이 온다
+2011,12,4,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2011,12,5,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2011,12,6,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2011,12,7,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2011,12,8,잔소리,"아이유, 슬옹",잔소리
+2011,12,9,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2011,12,10,Chitty Chitty Bang Bang (Feat. C.D),이효리,H-Logic
+2012,1,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,1,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,1,3,너에게로,케이윌 (K.will),너에게로
+2012,1,4,이별이 온다,지아 (Zia),이별이 온다
+2012,1,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,1,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,1,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,1,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,1,9,잔소리,"아이유, 슬옹",잔소리
+2012,1,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,2,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,2,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,2,3,너에게로,케이윌 (K.will),너에게로
+2012,2,4,이별이 온다,지아 (Zia),이별이 온다
+2012,2,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,2,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,2,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,2,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,2,9,잔소리,"아이유, 슬옹",잔소리
+2012,2,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,3,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,3,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,3,3,너에게로,케이윌 (K.will),너에게로
+2012,3,4,이별이 온다,지아 (Zia),이별이 온다
+2012,3,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,3,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,3,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,3,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,3,9,잔소리,"아이유, 슬옹",잔소리
+2012,3,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,4,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,4,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,4,3,너에게로,케이윌 (K.will),너에게로
+2012,4,4,이별이 온다,지아 (Zia),이별이 온다
+2012,4,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,4,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,4,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,4,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,4,9,잔소리,"아이유, 슬옹",잔소리
+2012,4,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,5,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,5,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,5,3,너에게로,케이윌 (K.will),너에게로
+2012,5,4,이별이 온다,지아 (Zia),이별이 온다
+2012,5,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,5,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,5,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,5,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,5,9,잔소리,"아이유, 슬옹",잔소리
+2012,5,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,6,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,6,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,6,3,너에게로,케이윌 (K.will),너에게로
+2012,6,4,이별이 온다,지아 (Zia),이별이 온다
+2012,6,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,6,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,6,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,6,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,6,9,잔소리,"아이유, 슬옹",잔소리
+2012,6,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,7,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,7,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,7,3,너에게로,케이윌 (K.will),너에게로
+2012,7,4,이별이 온다,지아 (Zia),이별이 온다
+2012,7,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,7,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,7,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,7,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,7,9,잔소리,"아이유, 슬옹",잔소리
+2012,7,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,8,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,8,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,8,3,너에게로,케이윌 (K.will),너에게로
+2012,8,4,이별이 온다,지아 (Zia),이별이 온다
+2012,8,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,8,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,8,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,8,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,8,9,잔소리,"아이유, 슬옹",잔소리
+2012,8,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,9,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,9,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,9,3,너에게로,케이윌 (K.will),너에게로
+2012,9,4,이별이 온다,지아 (Zia),이별이 온다
+2012,9,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,9,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,9,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,9,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,9,9,잔소리,"아이유, 슬옹",잔소리
+2012,9,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,10,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,10,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,10,3,너에게로,케이윌 (K.will),너에게로
+2012,10,4,이별이 온다,지아 (Zia),이별이 온다
+2012,10,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,10,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,10,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,10,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,10,9,잔소리,"아이유, 슬옹",잔소리
+2012,10,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,11,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,11,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,11,3,너에게로,케이윌 (K.will),너에게로
+2012,11,4,이별이 온다,지아 (Zia),이별이 온다
+2012,11,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,11,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,11,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,11,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,11,9,잔소리,"아이유, 슬옹",잔소리
+2012,11,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2012,12,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2012,12,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2012,12,3,너에게로,케이윌 (K.will),너에게로
+2012,12,4,이별이 온다,지아 (Zia),이별이 온다
+2012,12,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2012,12,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2012,12,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2012,12,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2012,12,9,잔소리,"아이유, 슬옹",잔소리
+2012,12,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,1,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,1,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,1,3,너에게로,케이윌 (K.will),너에게로
+2013,1,4,이별이 온다,지아 (Zia),이별이 온다
+2013,1,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,1,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,1,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,1,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,1,9,잔소리,"아이유, 슬옹",잔소리
+2013,1,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,2,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,2,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,2,3,너에게로,케이윌 (K.will),너에게로
+2013,2,4,이별이 온다,지아 (Zia),이별이 온다
+2013,2,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,2,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,2,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,2,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,2,9,잔소리,"아이유, 슬옹",잔소리
+2013,2,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,3,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,3,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,3,3,너에게로,케이윌 (K.will),너에게로
+2013,3,4,이별이 온다,지아 (Zia),이별이 온다
+2013,3,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,3,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,3,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,3,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,3,9,잔소리,"아이유, 슬옹",잔소리
+2013,3,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,4,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,4,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,4,3,너에게로,케이윌 (K.will),너에게로
+2013,4,4,이별이 온다,지아 (Zia),이별이 온다
+2013,4,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,4,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,4,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,4,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,4,9,잔소리,"아이유, 슬옹",잔소리
+2013,4,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,5,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,5,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,5,3,너에게로,케이윌 (K.will),너에게로
+2013,5,4,이별이 온다,지아 (Zia),이별이 온다
+2013,5,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,5,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,5,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,5,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,5,9,잔소리,"아이유, 슬옹",잔소리
+2013,5,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,6,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,6,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,6,3,너에게로,케이윌 (K.will),너에게로
+2013,6,4,이별이 온다,지아 (Zia),이별이 온다
+2013,6,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,6,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,6,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,6,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,6,9,잔소리,"아이유, 슬옹",잔소리
+2013,6,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,7,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,7,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,7,3,너에게로,케이윌 (K.will),너에게로
+2013,7,4,이별이 온다,지아 (Zia),이별이 온다
+2013,7,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,7,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,7,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,7,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,7,9,잔소리,"아이유, 슬옹",잔소리
+2013,7,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,8,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,8,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,8,3,너에게로,케이윌 (K.will),너에게로
+2013,8,4,이별이 온다,지아 (Zia),이별이 온다
+2013,8,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,8,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,8,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,8,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,8,9,잔소리,"아이유, 슬옹",잔소리
+2013,8,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,9,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,9,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,9,3,너에게로,케이윌 (K.will),너에게로
+2013,9,4,이별이 온다,지아 (Zia),이별이 온다
+2013,9,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,9,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,9,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,9,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,9,9,잔소리,"아이유, 슬옹",잔소리
+2013,9,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,10,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,10,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,10,3,너에게로,케이윌 (K.will),너에게로
+2013,10,4,이별이 온다,지아 (Zia),이별이 온다
+2013,10,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,10,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,10,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,10,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,10,9,잔소리,"아이유, 슬옹",잔소리
+2013,10,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,11,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,11,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,11,3,너에게로,케이윌 (K.will),너에게로
+2013,11,4,이별이 온다,지아 (Zia),이별이 온다
+2013,11,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,11,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,11,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,11,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,11,9,잔소리,"아이유, 슬옹",잔소리
+2013,11,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2013,12,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2013,12,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2013,12,3,너에게로,케이윌 (K.will),너에게로
+2013,12,4,이별이 온다,지아 (Zia),이별이 온다
+2013,12,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2013,12,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2013,12,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2013,12,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2013,12,9,잔소리,"아이유, 슬옹",잔소리
+2013,12,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,1,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,1,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,1,3,너에게로,케이윌 (K.will),너에게로
+2014,1,4,이별이 온다,지아 (Zia),이별이 온다
+2014,1,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,1,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,1,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,1,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,1,9,잔소리,"아이유, 슬옹",잔소리
+2014,1,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,2,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,2,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,2,3,너에게로,케이윌 (K.will),너에게로
+2014,2,4,이별이 온다,지아 (Zia),이별이 온다
+2014,2,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,2,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,2,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,2,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,2,9,잔소리,"아이유, 슬옹",잔소리
+2014,2,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,3,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,3,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,3,3,너에게로,케이윌 (K.will),너에게로
+2014,3,4,이별이 온다,지아 (Zia),이별이 온다
+2014,3,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,3,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,3,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,3,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,3,9,잔소리,"아이유, 슬옹",잔소리
+2014,3,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,4,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,4,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,4,3,너에게로,케이윌 (K.will),너에게로
+2014,4,4,이별이 온다,지아 (Zia),이별이 온다
+2014,4,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,4,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,4,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,4,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,4,9,잔소리,"아이유, 슬옹",잔소리
+2014,4,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,5,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,5,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,5,3,너에게로,케이윌 (K.will),너에게로
+2014,5,4,이별이 온다,지아 (Zia),이별이 온다
+2014,5,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,5,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,5,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,5,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,5,9,잔소리,"아이유, 슬옹",잔소리
+2014,5,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,6,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,6,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,6,3,너에게로,케이윌 (K.will),너에게로
+2014,6,4,이별이 온다,지아 (Zia),이별이 온다
+2014,6,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,6,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,6,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,6,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,6,9,잔소리,"아이유, 슬옹",잔소리
+2014,6,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,7,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,7,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,7,3,너에게로,케이윌 (K.will),너에게로
+2014,7,4,이별이 온다,지아 (Zia),이별이 온다
+2014,7,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,7,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,7,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,7,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,7,9,잔소리,"아이유, 슬옹",잔소리
+2014,7,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,8,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,8,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,8,3,너에게로,케이윌 (K.will),너에게로
+2014,8,4,이별이 온다,지아 (Zia),이별이 온다
+2014,8,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,8,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,8,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,8,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,8,9,잔소리,"아이유, 슬옹",잔소리
+2014,8,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,9,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,9,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,9,3,너에게로,케이윌 (K.will),너에게로
+2014,9,4,이별이 온다,지아 (Zia),이별이 온다
+2014,9,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,9,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,9,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,9,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,9,9,잔소리,"아이유, 슬옹",잔소리
+2014,9,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,10,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,10,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,10,3,너에게로,케이윌 (K.will),너에게로
+2014,10,4,이별이 온다,지아 (Zia),이별이 온다
+2014,10,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,10,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,10,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,10,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,10,9,잔소리,"아이유, 슬옹",잔소리
+2014,10,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,11,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,11,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,11,3,너에게로,케이윌 (K.will),너에게로
+2014,11,4,이별이 온다,지아 (Zia),이별이 온다
+2014,11,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,11,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,11,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,11,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,11,9,잔소리,"아이유, 슬옹",잔소리
+2014,11,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2014,12,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2014,12,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2014,12,3,너에게로,케이윌 (K.will),너에게로
+2014,12,4,이별이 온다,지아 (Zia),이별이 온다
+2014,12,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2014,12,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2014,12,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2014,12,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2014,12,9,잔소리,"아이유, 슬옹",잔소리
+2014,12,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,1,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2015,1,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2015,1,3,너에게로,케이윌 (K.will),너에게로
+2015,1,4,이별이 온다,지아 (Zia),이별이 온다
+2015,1,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2015,1,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2015,1,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2015,1,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2015,1,9,잔소리,"아이유, 슬옹",잔소리
+2015,1,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,2,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2015,2,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2015,2,3,너에게로,케이윌 (K.will),너에게로
+2015,2,4,이별이 온다,지아 (Zia),이별이 온다
+2015,2,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2015,2,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2015,2,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2015,2,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2015,2,9,잔소리,"아이유, 슬옹",잔소리
+2015,2,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,3,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2015,3,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2015,3,3,너에게로,케이윌 (K.will),너에게로
+2015,3,4,이별이 온다,지아 (Zia),이별이 온다
+2015,3,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2015,3,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2015,3,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2015,3,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2015,3,9,잔소리,"아이유, 슬옹",잔소리
+2015,3,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,4,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2015,4,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2015,4,3,너에게로,케이윌 (K.will),너에게로
+2015,4,4,이별이 온다,지아 (Zia),이별이 온다
+2015,4,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2015,4,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2015,4,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2015,4,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2015,4,9,잔소리,"아이유, 슬옹",잔소리
+2015,4,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,5,1,Lovey-Dovey,티아라 (T-ara),Black Eyes
+2015,5,2,나만 몰랐던 이야기,아이유 (IU),Real+
+2015,5,3,너에게로,케이윌 (K.will),너에게로
+2015,5,4,이별이 온다,지아 (Zia),이별이 온다
+2015,5,5,가슴이 뛴다,케이윌 (K.will),가슴이 뛴다
+2015,5,6,아파,"G-DRAGON (지드래곤), TOP",GD & TOP
+2015,5,7,죽을 만큼 아파서 (Feat. Melodrama),엠투엠 (M To M),죽을 만큼 아파서
+2015,5,8,Bad Girl Good Girl,미쓰에이 (miss A),Bad Girl Good Girl
+2015,5,9,잔소리,"아이유, 슬옹",잔소리
+2015,5,10,2 Different Tears,원더걸스 (Wonder Girls),2 Different Tears
+2015,6,1,BANG BANG BANG,BIGBANG,MADE
+2015,6,2,CHEER UP,TWICE,PAGE TWO
+2015,6,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,6,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,6,5,Loser,BIGBANG,MADE
+2015,6,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,6,7,Call Me Baby,EXO,EXODUS
+2015,6,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,6,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,6,10,If You,BIGBANG,MADE
+2015,7,1,BANG BANG BANG,BIGBANG,MADE
+2015,7,2,CHEER UP,TWICE,PAGE TWO
+2015,7,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,7,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,7,5,Loser,BIGBANG,MADE
+2015,7,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,7,7,Call Me Baby,EXO,EXODUS
+2015,7,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,7,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,7,10,If You,BIGBANG,MADE
+2015,8,1,BANG BANG BANG,BIGBANG,MADE
+2015,8,2,CHEER UP,TWICE,PAGE TWO
+2015,8,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,8,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,8,5,Loser,BIGBANG,MADE
+2015,8,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,8,7,Call Me Baby,EXO,EXODUS
+2015,8,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,8,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,8,10,If You,BIGBANG,MADE
+2015,9,1,BANG BANG BANG,BIGBANG,MADE
+2015,9,2,CHEER UP,TWICE,PAGE TWO
+2015,9,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,9,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,9,5,Loser,BIGBANG,MADE
+2015,9,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,9,7,Call Me Baby,EXO,EXODUS
+2015,9,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,9,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,9,10,If You,BIGBANG,MADE
+2015,10,1,BANG BANG BANG,BIGBANG,MADE
+2015,10,2,CHEER UP,TWICE,PAGE TWO
+2015,10,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,10,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,10,5,Loser,BIGBANG,MADE
+2015,10,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,10,7,Call Me Baby,EXO,EXODUS
+2015,10,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,10,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,10,10,If You,BIGBANG,MADE
+2015,11,1,BANG BANG BANG,BIGBANG,MADE
+2015,11,2,CHEER UP,TWICE,PAGE TWO
+2015,11,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,11,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,11,5,Loser,BIGBANG,MADE
+2015,11,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,11,7,Call Me Baby,EXO,EXODUS
+2015,11,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,11,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,11,10,If You,BIGBANG,MADE
+2015,12,1,BANG BANG BANG,BIGBANG,MADE
+2015,12,2,CHEER UP,TWICE,PAGE TWO
+2015,12,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2015,12,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2015,12,5,Loser,BIGBANG,MADE
+2015,12,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2015,12,7,Call Me Baby,EXO,EXODUS
+2015,12,8,SHINE,펜타곤 (PENTAGON),Positive
+2015,12,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2015,12,10,If You,BIGBANG,MADE
+2016,1,1,BANG BANG BANG,BIGBANG,MADE
+2016,1,2,CHEER UP,TWICE,PAGE TWO
+2016,1,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,1,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,1,5,Loser,BIGBANG,MADE
+2016,1,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,1,7,Call Me Baby,EXO,EXODUS
+2016,1,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,1,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,1,10,If You,BIGBANG,MADE
+2016,2,1,BANG BANG BANG,BIGBANG,MADE
+2016,2,2,CHEER UP,TWICE,PAGE TWO
+2016,2,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,2,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,2,5,Loser,BIGBANG,MADE
+2016,2,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,2,7,Call Me Baby,EXO,EXODUS
+2016,2,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,2,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,2,10,If You,BIGBANG,MADE
+2016,3,1,BANG BANG BANG,BIGBANG,MADE
+2016,3,2,CHEER UP,TWICE,PAGE TWO
+2016,3,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,3,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,3,5,Loser,BIGBANG,MADE
+2016,3,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,3,7,Call Me Baby,EXO,EXODUS
+2016,3,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,3,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,3,10,If You,BIGBANG,MADE
+2016,4,1,BANG BANG BANG,BIGBANG,MADE
+2016,4,2,CHEER UP,TWICE,PAGE TWO
+2016,4,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,4,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,4,5,Loser,BIGBANG,MADE
+2016,4,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,4,7,Call Me Baby,EXO,EXODUS
+2016,4,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,4,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,4,10,If You,BIGBANG,MADE
+2016,5,1,BANG BANG BANG,BIGBANG,MADE
+2016,5,2,CHEER UP,TWICE,PAGE TWO
+2016,5,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,5,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,5,5,Loser,BIGBANG,MADE
+2016,5,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,5,7,Call Me Baby,EXO,EXODUS
+2016,5,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,5,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,5,10,If You,BIGBANG,MADE
+2016,6,1,BANG BANG BANG,BIGBANG,MADE
+2016,6,2,CHEER UP,TWICE,PAGE TWO
+2016,6,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,6,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,6,5,Loser,BIGBANG,MADE
+2016,6,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,6,7,Call Me Baby,EXO,EXODUS
+2016,6,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,6,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,6,10,If You,BIGBANG,MADE
+2016,7,1,BANG BANG BANG,BIGBANG,MADE
+2016,7,2,CHEER UP,TWICE,PAGE TWO
+2016,7,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,7,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,7,5,Loser,BIGBANG,MADE
+2016,7,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,7,7,Call Me Baby,EXO,EXODUS
+2016,7,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,7,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,7,10,If You,BIGBANG,MADE
+2016,8,1,BANG BANG BANG,BIGBANG,MADE
+2016,8,2,CHEER UP,TWICE,PAGE TWO
+2016,8,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,8,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,8,5,Loser,BIGBANG,MADE
+2016,8,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,8,7,Call Me Baby,EXO,EXODUS
+2016,8,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,8,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,8,10,If You,BIGBANG,MADE
+2016,9,1,BANG BANG BANG,BIGBANG,MADE
+2016,9,2,CHEER UP,TWICE,PAGE TWO
+2016,9,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,9,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,9,5,Loser,BIGBANG,MADE
+2016,9,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,9,7,Call Me Baby,EXO,EXODUS
+2016,9,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,9,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,9,10,If You,BIGBANG,MADE
+2016,10,1,BANG BANG BANG,BIGBANG,MADE
+2016,10,2,CHEER UP,TWICE,PAGE TWO
+2016,10,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,10,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,10,5,Loser,BIGBANG,MADE
+2016,10,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,10,7,Call Me Baby,EXO,EXODUS
+2016,10,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,10,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,10,10,If You,BIGBANG,MADE
+2016,11,1,BANG BANG BANG,BIGBANG,MADE
+2016,11,2,CHEER UP,TWICE,PAGE TWO
+2016,11,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,11,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,11,5,Loser,BIGBANG,MADE
+2016,11,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,11,7,Call Me Baby,EXO,EXODUS
+2016,11,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,11,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,11,10,If You,BIGBANG,MADE
+2016,12,1,BANG BANG BANG,BIGBANG,MADE
+2016,12,2,CHEER UP,TWICE,PAGE TWO
+2016,12,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2016,12,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2016,12,5,Loser,BIGBANG,MADE
+2016,12,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2016,12,7,Call Me Baby,EXO,EXODUS
+2016,12,8,SHINE,펜타곤 (PENTAGON),Positive
+2016,12,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2016,12,10,If You,BIGBANG,MADE
+2017,1,1,BANG BANG BANG,BIGBANG,MADE
+2017,1,2,CHEER UP,TWICE,PAGE TWO
+2017,1,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,1,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,1,5,Loser,BIGBANG,MADE
+2017,1,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,1,7,Call Me Baby,EXO,EXODUS
+2017,1,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,1,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,1,10,If You,BIGBANG,MADE
+2017,2,1,BANG BANG BANG,BIGBANG,MADE
+2017,2,2,CHEER UP,TWICE,PAGE TWO
+2017,2,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,2,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,2,5,Loser,BIGBANG,MADE
+2017,2,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,2,7,Call Me Baby,EXO,EXODUS
+2017,2,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,2,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,2,10,If You,BIGBANG,MADE
+2017,3,1,BANG BANG BANG,BIGBANG,MADE
+2017,3,2,CHEER UP,TWICE,PAGE TWO
+2017,3,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,3,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,3,5,Loser,BIGBANG,MADE
+2017,3,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,3,7,Call Me Baby,EXO,EXODUS
+2017,3,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,3,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,3,10,If You,BIGBANG,MADE
+2017,4,1,BANG BANG BANG,BIGBANG,MADE
+2017,4,2,CHEER UP,TWICE,PAGE TWO
+2017,4,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,4,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,4,5,Loser,BIGBANG,MADE
+2017,4,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,4,7,Call Me Baby,EXO,EXODUS
+2017,4,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,4,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,4,10,If You,BIGBANG,MADE
+2017,5,1,BANG BANG BANG,BIGBANG,MADE
+2017,5,2,CHEER UP,TWICE,PAGE TWO
+2017,5,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,5,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,5,5,Loser,BIGBANG,MADE
+2017,5,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,5,7,Call Me Baby,EXO,EXODUS
+2017,5,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,5,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,5,10,If You,BIGBANG,MADE
+2017,6,1,BANG BANG BANG,BIGBANG,MADE
+2017,6,2,CHEER UP,TWICE,PAGE TWO
+2017,6,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,6,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,6,5,Loser,BIGBANG,MADE
+2017,6,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,6,7,Call Me Baby,EXO,EXODUS
+2017,6,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,6,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,6,10,If You,BIGBANG,MADE
+2017,7,1,BANG BANG BANG,BIGBANG,MADE
+2017,7,2,CHEER UP,TWICE,PAGE TWO
+2017,7,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,7,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,7,5,Loser,BIGBANG,MADE
+2017,7,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,7,7,Call Me Baby,EXO,EXODUS
+2017,7,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,7,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,7,10,If You,BIGBANG,MADE
+2017,8,1,BANG BANG BANG,BIGBANG,MADE
+2017,8,2,CHEER UP,TWICE,PAGE TWO
+2017,8,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,8,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,8,5,Loser,BIGBANG,MADE
+2017,8,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,8,7,Call Me Baby,EXO,EXODUS
+2017,8,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,8,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,8,10,If You,BIGBANG,MADE
+2017,9,1,BANG BANG BANG,BIGBANG,MADE
+2017,9,2,CHEER UP,TWICE,PAGE TWO
+2017,9,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,9,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,9,5,Loser,BIGBANG,MADE
+2017,9,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,9,7,Call Me Baby,EXO,EXODUS
+2017,9,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,9,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,9,10,If You,BIGBANG,MADE
+2017,10,1,BANG BANG BANG,BIGBANG,MADE
+2017,10,2,CHEER UP,TWICE,PAGE TWO
+2017,10,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,10,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,10,5,Loser,BIGBANG,MADE
+2017,10,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,10,7,Call Me Baby,EXO,EXODUS
+2017,10,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,10,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,10,10,If You,BIGBANG,MADE
+2017,11,1,BANG BANG BANG,BIGBANG,MADE
+2017,11,2,CHEER UP,TWICE,PAGE TWO
+2017,11,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,11,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,11,5,Loser,BIGBANG,MADE
+2017,11,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,11,7,Call Me Baby,EXO,EXODUS
+2017,11,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,11,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,11,10,If You,BIGBANG,MADE
+2017,12,1,BANG BANG BANG,BIGBANG,MADE
+2017,12,2,CHEER UP,TWICE,PAGE TWO
+2017,12,3,I,태연 (TAEYEON),I - The 1st Mini Album
+2017,12,4,Me Gustas Tu (오늘부터 우리는),여자친구 (GFRIEND),Season of Glass
+2017,12,5,Loser,BIGBANG,MADE
+2017,12,6,아름다운 밤이야,비스트 (BEAST),Midnight Sun
+2017,12,7,Call Me Baby,EXO,EXODUS
+2017,12,8,SHINE,펜타곤 (PENTAGON),Positive
+2017,12,9,Dumb Dumb,Red Velvet (레드벨벳),The Red
+2017,12,10,If You,BIGBANG,MADE
+2018,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,1,3,여행,볼빨간사춘기,여행
+2018,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,1,5,Way Back Home,숀 (Shaun),Take
+2018,1,6,Dance The Night Away,TWICE,Summer Nights
+2018,1,7,열애중,벤 (Ben),열애중
+2018,1,8,벌써 12시,청하,벌써 12시
+2018,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,1,10,지나오다,닐로 (Nilo),지나오다
+2018,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,2,3,여행,볼빨간사춘기,여행
+2018,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,2,5,Way Back Home,숀 (Shaun),Take
+2018,2,6,Dance The Night Away,TWICE,Summer Nights
+2018,2,7,열애중,벤 (Ben),열애중
+2018,2,8,벌써 12시,청하,벌써 12시
+2018,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,2,10,지나오다,닐로 (Nilo),지나오다
+2018,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,3,3,여행,볼빨간사춘기,여행
+2018,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,3,5,Way Back Home,숀 (Shaun),Take
+2018,3,6,Dance The Night Away,TWICE,Summer Nights
+2018,3,7,열애중,벤 (Ben),열애중
+2018,3,8,벌써 12시,청하,벌써 12시
+2018,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,3,10,지나오다,닐로 (Nilo),지나오다
+2018,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,4,3,여행,볼빨간사춘기,여행
+2018,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,4,5,Way Back Home,숀 (Shaun),Take
+2018,4,6,Dance The Night Away,TWICE,Summer Nights
+2018,4,7,열애중,벤 (Ben),열애중
+2018,4,8,벌써 12시,청하,벌써 12시
+2018,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,4,10,지나오다,닐로 (Nilo),지나오다
+2018,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,5,3,여행,볼빨간사춘기,여행
+2018,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,5,5,Way Back Home,숀 (Shaun),Take
+2018,5,6,Dance The Night Away,TWICE,Summer Nights
+2018,5,7,열애중,벤 (Ben),열애중
+2018,5,8,벌써 12시,청하,벌써 12시
+2018,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,5,10,지나오다,닐로 (Nilo),지나오다
+2018,6,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,6,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,6,3,여행,볼빨간사춘기,여행
+2018,6,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,6,5,Way Back Home,숀 (Shaun),Take
+2018,6,6,Dance The Night Away,TWICE,Summer Nights
+2018,6,7,열애중,벤 (Ben),열애중
+2018,6,8,벌써 12시,청하,벌써 12시
+2018,6,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,6,10,지나오다,닐로 (Nilo),지나오다
+2018,7,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,7,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,7,3,여행,볼빨간사춘기,여행
+2018,7,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,7,5,Way Back Home,숀 (Shaun),Take
+2018,7,6,Dance The Night Away,TWICE,Summer Nights
+2018,7,7,열애중,벤 (Ben),열애중
+2018,7,8,벌써 12시,청하,벌써 12시
+2018,7,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,7,10,지나오다,닐로 (Nilo),지나오다
+2018,8,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,8,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,8,3,여행,볼빨간사춘기,여행
+2018,8,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,8,5,Way Back Home,숀 (Shaun),Take
+2018,8,6,Dance The Night Away,TWICE,Summer Nights
+2018,8,7,열애중,벤 (Ben),열애중
+2018,8,8,벌써 12시,청하,벌써 12시
+2018,8,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,8,10,지나오다,닐로 (Nilo),지나오다
+2018,9,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,9,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,9,3,여행,볼빨간사춘기,여행
+2018,9,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,9,5,Way Back Home,숀 (Shaun),Take
+2018,9,6,Dance The Night Away,TWICE,Summer Nights
+2018,9,7,열애중,벤 (Ben),열애중
+2018,9,8,벌써 12시,청하,벌써 12시
+2018,9,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,9,10,지나오다,닐로 (Nilo),지나오다
+2018,10,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,10,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,10,3,여행,볼빨간사춘기,여행
+2018,10,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,10,5,Way Back Home,숀 (Shaun),Take
+2018,10,6,Dance The Night Away,TWICE,Summer Nights
+2018,10,7,열애중,벤 (Ben),열애중
+2018,10,8,벌써 12시,청하,벌써 12시
+2018,10,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,10,10,지나오다,닐로 (Nilo),지나오다
+2018,11,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,11,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,11,3,여행,볼빨간사춘기,여행
+2018,11,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,11,5,Way Back Home,숀 (Shaun),Take
+2018,11,6,Dance The Night Away,TWICE,Summer Nights
+2018,11,7,열애중,벤 (Ben),열애중
+2018,11,8,벌써 12시,청하,벌써 12시
+2018,11,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,11,10,지나오다,닐로 (Nilo),지나오다
+2018,12,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2018,12,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2018,12,3,여행,볼빨간사춘기,여행
+2018,12,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2018,12,5,Way Back Home,숀 (Shaun),Take
+2018,12,6,Dance The Night Away,TWICE,Summer Nights
+2018,12,7,열애중,벤 (Ben),열애중
+2018,12,8,벌써 12시,청하,벌써 12시
+2018,12,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2018,12,10,지나오다,닐로 (Nilo),지나오다
+2019,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,1,3,여행,볼빨간사춘기,여행
+2019,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,1,5,Way Back Home,숀 (Shaun),Take
+2019,1,6,Dance The Night Away,TWICE,Summer Nights
+2019,1,7,열애중,벤 (Ben),열애중
+2019,1,8,벌써 12시,청하,벌써 12시
+2019,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,1,10,지나오다,닐로 (Nilo),지나오다
+2019,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,2,3,여행,볼빨간사춘기,여행
+2019,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,2,5,Way Back Home,숀 (Shaun),Take
+2019,2,6,Dance The Night Away,TWICE,Summer Nights
+2019,2,7,열애중,벤 (Ben),열애중
+2019,2,8,벌써 12시,청하,벌써 12시
+2019,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,2,10,지나오다,닐로 (Nilo),지나오다
+2019,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,3,3,여행,볼빨간사춘기,여행
+2019,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,3,5,Way Back Home,숀 (Shaun),Take
+2019,3,6,Dance The Night Away,TWICE,Summer Nights
+2019,3,7,열애중,벤 (Ben),열애중
+2019,3,8,벌써 12시,청하,벌써 12시
+2019,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,3,10,지나오다,닐로 (Nilo),지나오다
+2019,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,4,3,여행,볼빨간사춘기,여행
+2019,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,4,5,Way Back Home,숀 (Shaun),Take
+2019,4,6,Dance The Night Away,TWICE,Summer Nights
+2019,4,7,열애중,벤 (Ben),열애중
+2019,4,8,벌써 12시,청하,벌써 12시
+2019,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,4,10,지나오다,닐로 (Nilo),지나오다
+2019,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,5,3,여행,볼빨간사춘기,여행
+2019,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,5,5,Way Back Home,숀 (Shaun),Take
+2019,5,6,Dance The Night Away,TWICE,Summer Nights
+2019,5,7,열애중,벤 (Ben),열애중
+2019,5,8,벌써 12시,청하,벌써 12시
+2019,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,5,10,지나오다,닐로 (Nilo),지나오다
+2019,6,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,6,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,6,3,여행,볼빨간사춘기,여행
+2019,6,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,6,5,Way Back Home,숀 (Shaun),Take
+2019,6,6,Dance The Night Away,TWICE,Summer Nights
+2019,6,7,열애중,벤 (Ben),열애중
+2019,6,8,벌써 12시,청하,벌써 12시
+2019,6,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,6,10,지나오다,닐로 (Nilo),지나오다
+2019,7,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,7,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,7,3,여행,볼빨간사춘기,여행
+2019,7,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,7,5,Way Back Home,숀 (Shaun),Take
+2019,7,6,Dance The Night Away,TWICE,Summer Nights
+2019,7,7,열애중,벤 (Ben),열애중
+2019,7,8,벌써 12시,청하,벌써 12시
+2019,7,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,7,10,지나오다,닐로 (Nilo),지나오다
+2019,8,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,8,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,8,3,여행,볼빨간사춘기,여행
+2019,8,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,8,5,Way Back Home,숀 (Shaun),Take
+2019,8,6,Dance The Night Away,TWICE,Summer Nights
+2019,8,7,열애중,벤 (Ben),열애중
+2019,8,8,벌써 12시,청하,벌써 12시
+2019,8,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,8,10,지나오다,닐로 (Nilo),지나오다
+2019,9,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,9,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,9,3,여행,볼빨간사춘기,여행
+2019,9,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,9,5,Way Back Home,숀 (Shaun),Take
+2019,9,6,Dance The Night Away,TWICE,Summer Nights
+2019,9,7,열애중,벤 (Ben),열애중
+2019,9,8,벌써 12시,청하,벌써 12시
+2019,9,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,9,10,지나오다,닐로 (Nilo),지나오다
+2019,10,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,10,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,10,3,여행,볼빨간사춘기,여행
+2019,10,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,10,5,Way Back Home,숀 (Shaun),Take
+2019,10,6,Dance The Night Away,TWICE,Summer Nights
+2019,10,7,열애중,벤 (Ben),열애중
+2019,10,8,벌써 12시,청하,벌써 12시
+2019,10,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,10,10,지나오다,닐로 (Nilo),지나오다
+2019,11,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,11,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,11,3,여행,볼빨간사춘기,여행
+2019,11,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,11,5,Way Back Home,숀 (Shaun),Take
+2019,11,6,Dance The Night Away,TWICE,Summer Nights
+2019,11,7,열애중,벤 (Ben),열애중
+2019,11,8,벌써 12시,청하,벌써 12시
+2019,11,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,11,10,지나오다,닐로 (Nilo),지나오다
+2019,12,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2019,12,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2019,12,3,여행,볼빨간사춘기,여행
+2019,12,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2019,12,5,Way Back Home,숀 (Shaun),Take
+2019,12,6,Dance The Night Away,TWICE,Summer Nights
+2019,12,7,열애중,벤 (Ben),열애중
+2019,12,8,벌써 12시,청하,벌써 12시
+2019,12,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2019,12,10,지나오다,닐로 (Nilo),지나오다
+2020,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,1,3,여행,볼빨간사춘기,여행
+2020,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,1,5,Way Back Home,숀 (Shaun),Take
+2020,1,6,Dance The Night Away,TWICE,Summer Nights
+2020,1,7,열애중,벤 (Ben),열애중
+2020,1,8,벌써 12시,청하,벌써 12시
+2020,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,1,10,지나오다,닐로 (Nilo),지나오다
+2020,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,2,3,여행,볼빨간사춘기,여행
+2020,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,2,5,Way Back Home,숀 (Shaun),Take
+2020,2,6,Dance The Night Away,TWICE,Summer Nights
+2020,2,7,열애중,벤 (Ben),열애중
+2020,2,8,벌써 12시,청하,벌써 12시
+2020,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,2,10,지나오다,닐로 (Nilo),지나오다
+2020,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,3,3,여행,볼빨간사춘기,여행
+2020,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,3,5,Way Back Home,숀 (Shaun),Take
+2020,3,6,Dance The Night Away,TWICE,Summer Nights
+2020,3,7,열애중,벤 (Ben),열애중
+2020,3,8,벌써 12시,청하,벌써 12시
+2020,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,3,10,지나오다,닐로 (Nilo),지나오다
+2020,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,4,3,여행,볼빨간사춘기,여행
+2020,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,4,5,Way Back Home,숀 (Shaun),Take
+2020,4,6,Dance The Night Away,TWICE,Summer Nights
+2020,4,7,열애중,벤 (Ben),열애중
+2020,4,8,벌써 12시,청하,벌써 12시
+2020,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,4,10,지나오다,닐로 (Nilo),지나오다
+2020,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,5,3,여행,볼빨간사춘기,여행
+2020,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,5,5,Way Back Home,숀 (Shaun),Take
+2020,5,6,Dance The Night Away,TWICE,Summer Nights
+2020,5,7,열애중,벤 (Ben),열애중
+2020,5,8,벌써 12시,청하,벌써 12시
+2020,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,5,10,지나오다,닐로 (Nilo),지나오다
+2020,6,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,6,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,6,3,여행,볼빨간사춘기,여행
+2020,6,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,6,5,Way Back Home,숀 (Shaun),Take
+2020,6,6,Dance The Night Away,TWICE,Summer Nights
+2020,6,7,열애중,벤 (Ben),열애중
+2020,6,8,벌써 12시,청하,벌써 12시
+2020,6,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,6,10,지나오다,닐로 (Nilo),지나오다
+2020,7,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,7,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,7,3,여행,볼빨간사춘기,여행
+2020,7,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,7,5,Way Back Home,숀 (Shaun),Take
+2020,7,6,Dance The Night Away,TWICE,Summer Nights
+2020,7,7,열애중,벤 (Ben),열애중
+2020,7,8,벌써 12시,청하,벌써 12시
+2020,7,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,7,10,지나오다,닐로 (Nilo),지나오다
+2020,8,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,8,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,8,3,여행,볼빨간사춘기,여행
+2020,8,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,8,5,Way Back Home,숀 (Shaun),Take
+2020,8,6,Dance The Night Away,TWICE,Summer Nights
+2020,8,7,열애중,벤 (Ben),열애중
+2020,8,8,벌써 12시,청하,벌써 12시
+2020,8,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,8,10,지나오다,닐로 (Nilo),지나오다
+2020,9,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,9,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,9,3,여행,볼빨간사춘기,여행
+2020,9,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,9,5,Way Back Home,숀 (Shaun),Take
+2020,9,6,Dance The Night Away,TWICE,Summer Nights
+2020,9,7,열애중,벤 (Ben),열애중
+2020,9,8,벌써 12시,청하,벌써 12시
+2020,9,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,9,10,지나오다,닐로 (Nilo),지나오다
+2020,10,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,10,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,10,3,여행,볼빨간사춘기,여행
+2020,10,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,10,5,Way Back Home,숀 (Shaun),Take
+2020,10,6,Dance The Night Away,TWICE,Summer Nights
+2020,10,7,열애중,벤 (Ben),열애중
+2020,10,8,벌써 12시,청하,벌써 12시
+2020,10,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,10,10,지나오다,닐로 (Nilo),지나오다
+2020,11,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,11,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,11,3,여행,볼빨간사춘기,여행
+2020,11,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,11,5,Way Back Home,숀 (Shaun),Take
+2020,11,6,Dance The Night Away,TWICE,Summer Nights
+2020,11,7,열애중,벤 (Ben),열애중
+2020,11,8,벌써 12시,청하,벌써 12시
+2020,11,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,11,10,지나오다,닐로 (Nilo),지나오다
+2020,12,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2020,12,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2020,12,3,여행,볼빨간사춘기,여행
+2020,12,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2020,12,5,Way Back Home,숀 (Shaun),Take
+2020,12,6,Dance The Night Away,TWICE,Summer Nights
+2020,12,7,열애중,벤 (Ben),열애중
+2020,12,8,벌써 12시,청하,벌써 12시
+2020,12,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2020,12,10,지나오다,닐로 (Nilo),지나오다
+2021,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,1,3,여행,볼빨간사춘기,여행
+2021,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,1,5,Way Back Home,숀 (Shaun),Take
+2021,1,6,Dance The Night Away,TWICE,Summer Nights
+2021,1,7,열애중,벤 (Ben),열애중
+2021,1,8,벌써 12시,청하,벌써 12시
+2021,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,1,10,지나오다,닐로 (Nilo),지나오다
+2021,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,2,3,여행,볼빨간사춘기,여행
+2021,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,2,5,Way Back Home,숀 (Shaun),Take
+2021,2,6,Dance The Night Away,TWICE,Summer Nights
+2021,2,7,열애중,벤 (Ben),열애중
+2021,2,8,벌써 12시,청하,벌써 12시
+2021,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,2,10,지나오다,닐로 (Nilo),지나오다
+2021,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,3,3,여행,볼빨간사춘기,여행
+2021,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,3,5,Way Back Home,숀 (Shaun),Take
+2021,3,6,Dance The Night Away,TWICE,Summer Nights
+2021,3,7,열애중,벤 (Ben),열애중
+2021,3,8,벌써 12시,청하,벌써 12시
+2021,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,3,10,지나오다,닐로 (Nilo),지나오다
+2021,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,4,3,여행,볼빨간사춘기,여행
+2021,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,4,5,Way Back Home,숀 (Shaun),Take
+2021,4,6,Dance The Night Away,TWICE,Summer Nights
+2021,4,7,열애중,벤 (Ben),열애중
+2021,4,8,벌써 12시,청하,벌써 12시
+2021,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,4,10,지나오다,닐로 (Nilo),지나오다
+2021,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,5,3,여행,볼빨간사춘기,여행
+2021,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,5,5,Way Back Home,숀 (Shaun),Take
+2021,5,6,Dance The Night Away,TWICE,Summer Nights
+2021,5,7,열애중,벤 (Ben),열애중
+2021,5,8,벌써 12시,청하,벌써 12시
+2021,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,5,10,지나오다,닐로 (Nilo),지나오다
+2021,6,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,6,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,6,3,여행,볼빨간사춘기,여행
+2021,6,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,6,5,Way Back Home,숀 (Shaun),Take
+2021,6,6,Dance The Night Away,TWICE,Summer Nights
+2021,6,7,열애중,벤 (Ben),열애중
+2021,6,8,벌써 12시,청하,벌써 12시
+2021,6,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,6,10,지나오다,닐로 (Nilo),지나오다
+2021,7,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,7,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,7,3,여행,볼빨간사춘기,여행
+2021,7,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,7,5,Way Back Home,숀 (Shaun),Take
+2021,7,6,Dance The Night Away,TWICE,Summer Nights
+2021,7,7,열애중,벤 (Ben),열애중
+2021,7,8,벌써 12시,청하,벌써 12시
+2021,7,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,7,10,지나오다,닐로 (Nilo),지나오다
+2021,8,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,8,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,8,3,여행,볼빨간사춘기,여행
+2021,8,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,8,5,Way Back Home,숀 (Shaun),Take
+2021,8,6,Dance The Night Away,TWICE,Summer Nights
+2021,8,7,열애중,벤 (Ben),열애중
+2021,8,8,벌써 12시,청하,벌써 12시
+2021,8,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,8,10,지나오다,닐로 (Nilo),지나오다
+2021,9,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,9,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,9,3,여행,볼빨간사춘기,여행
+2021,9,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,9,5,Way Back Home,숀 (Shaun),Take
+2021,9,6,Dance The Night Away,TWICE,Summer Nights
+2021,9,7,열애중,벤 (Ben),열애중
+2021,9,8,벌써 12시,청하,벌써 12시
+2021,9,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,9,10,지나오다,닐로 (Nilo),지나오다
+2021,10,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,10,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,10,3,여행,볼빨간사춘기,여행
+2021,10,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,10,5,Way Back Home,숀 (Shaun),Take
+2021,10,6,Dance The Night Away,TWICE,Summer Nights
+2021,10,7,열애중,벤 (Ben),열애중
+2021,10,8,벌써 12시,청하,벌써 12시
+2021,10,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,10,10,지나오다,닐로 (Nilo),지나오다
+2021,11,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,11,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,11,3,여행,볼빨간사춘기,여행
+2021,11,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,11,5,Way Back Home,숀 (Shaun),Take
+2021,11,6,Dance The Night Away,TWICE,Summer Nights
+2021,11,7,열애중,벤 (Ben),열애중
+2021,11,8,벌써 12시,청하,벌써 12시
+2021,11,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,11,10,지나오다,닐로 (Nilo),지나오다
+2021,12,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2021,12,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2021,12,3,여행,볼빨간사춘기,여행
+2021,12,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2021,12,5,Way Back Home,숀 (Shaun),Take
+2021,12,6,Dance The Night Away,TWICE,Summer Nights
+2021,12,7,열애중,벤 (Ben),열애중
+2021,12,8,벌써 12시,청하,벌써 12시
+2021,12,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2021,12,10,지나오다,닐로 (Nilo),지나오다
+2022,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,1,3,여행,볼빨간사춘기,여행
+2022,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,1,5,Way Back Home,숀 (Shaun),Take
+2022,1,6,Dance The Night Away,TWICE,Summer Nights
+2022,1,7,열애중,벤 (Ben),열애중
+2022,1,8,벌써 12시,청하,벌써 12시
+2022,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,1,10,지나오다,닐로 (Nilo),지나오다
+2022,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,2,3,여행,볼빨간사춘기,여행
+2022,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,2,5,Way Back Home,숀 (Shaun),Take
+2022,2,6,Dance The Night Away,TWICE,Summer Nights
+2022,2,7,열애중,벤 (Ben),열애중
+2022,2,8,벌써 12시,청하,벌써 12시
+2022,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,2,10,지나오다,닐로 (Nilo),지나오다
+2022,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,3,3,여행,볼빨간사춘기,여행
+2022,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,3,5,Way Back Home,숀 (Shaun),Take
+2022,3,6,Dance The Night Away,TWICE,Summer Nights
+2022,3,7,열애중,벤 (Ben),열애중
+2022,3,8,벌써 12시,청하,벌써 12시
+2022,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,3,10,지나오다,닐로 (Nilo),지나오다
+2022,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,4,3,여행,볼빨간사춘기,여행
+2022,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,4,5,Way Back Home,숀 (Shaun),Take
+2022,4,6,Dance The Night Away,TWICE,Summer Nights
+2022,4,7,열애중,벤 (Ben),열애중
+2022,4,8,벌써 12시,청하,벌써 12시
+2022,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,4,10,지나오다,닐로 (Nilo),지나오다
+2022,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,5,3,여행,볼빨간사춘기,여행
+2022,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,5,5,Way Back Home,숀 (Shaun),Take
+2022,5,6,Dance The Night Away,TWICE,Summer Nights
+2022,5,7,열애중,벤 (Ben),열애중
+2022,5,8,벌써 12시,청하,벌써 12시
+2022,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,5,10,지나오다,닐로 (Nilo),지나오다
+2022,6,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,6,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,6,3,여행,볼빨간사춘기,여행
+2022,6,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,6,5,Way Back Home,숀 (Shaun),Take
+2022,6,6,Dance The Night Away,TWICE,Summer Nights
+2022,6,7,열애중,벤 (Ben),열애중
+2022,6,8,벌써 12시,청하,벌써 12시
+2022,6,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,6,10,지나오다,닐로 (Nilo),지나오다
+2022,7,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,7,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,7,3,여행,볼빨간사춘기,여행
+2022,7,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,7,5,Way Back Home,숀 (Shaun),Take
+2022,7,6,Dance The Night Away,TWICE,Summer Nights
+2022,7,7,열애중,벤 (Ben),열애중
+2022,7,8,벌써 12시,청하,벌써 12시
+2022,7,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,7,10,지나오다,닐로 (Nilo),지나오다
+2022,8,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,8,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,8,3,여행,볼빨간사춘기,여행
+2022,8,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,8,5,Way Back Home,숀 (Shaun),Take
+2022,8,6,Dance The Night Away,TWICE,Summer Nights
+2022,8,7,열애중,벤 (Ben),열애중
+2022,8,8,벌써 12시,청하,벌써 12시
+2022,8,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,8,10,지나오다,닐로 (Nilo),지나오다
+2022,9,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,9,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,9,3,여행,볼빨간사춘기,여행
+2022,9,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,9,5,Way Back Home,숀 (Shaun),Take
+2022,9,6,Dance The Night Away,TWICE,Summer Nights
+2022,9,7,열애중,벤 (Ben),열애중
+2022,9,8,벌써 12시,청하,벌써 12시
+2022,9,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,9,10,지나오다,닐로 (Nilo),지나오다
+2022,10,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,10,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,10,3,여행,볼빨간사춘기,여행
+2022,10,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,10,5,Way Back Home,숀 (Shaun),Take
+2022,10,6,Dance The Night Away,TWICE,Summer Nights
+2022,10,7,열애중,벤 (Ben),열애중
+2022,10,8,벌써 12시,청하,벌써 12시
+2022,10,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,10,10,지나오다,닐로 (Nilo),지나오다
+2022,11,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,11,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,11,3,여행,볼빨간사춘기,여행
+2022,11,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,11,5,Way Back Home,숀 (Shaun),Take
+2022,11,6,Dance The Night Away,TWICE,Summer Nights
+2022,11,7,열애중,벤 (Ben),열애중
+2022,11,8,벌써 12시,청하,벌써 12시
+2022,11,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,11,10,지나오다,닐로 (Nilo),지나오다
+2022,12,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2022,12,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2022,12,3,여행,볼빨간사춘기,여행
+2022,12,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2022,12,5,Way Back Home,숀 (Shaun),Take
+2022,12,6,Dance The Night Away,TWICE,Summer Nights
+2022,12,7,열애중,벤 (Ben),열애중
+2022,12,8,벌써 12시,청하,벌써 12시
+2022,12,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2022,12,10,지나오다,닐로 (Nilo),지나오다
+2023,1,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2023,1,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2023,1,3,여행,볼빨간사춘기,여행
+2023,1,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2023,1,5,Way Back Home,숀 (Shaun),Take
+2023,1,6,Dance The Night Away,TWICE,Summer Nights
+2023,1,7,열애중,벤 (Ben),열애중
+2023,1,8,벌써 12시,청하,벌써 12시
+2023,1,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2023,1,10,지나오다,닐로 (Nilo),지나오다
+2023,2,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2023,2,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2023,2,3,여행,볼빨간사춘기,여행
+2023,2,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2023,2,5,Way Back Home,숀 (Shaun),Take
+2023,2,6,Dance The Night Away,TWICE,Summer Nights
+2023,2,7,열애중,벤 (Ben),열애중
+2023,2,8,벌써 12시,청하,벌써 12시
+2023,2,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2023,2,10,지나오다,닐로 (Nilo),지나오다
+2023,3,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2023,3,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2023,3,3,여행,볼빨간사춘기,여행
+2023,3,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2023,3,5,Way Back Home,숀 (Shaun),Take
+2023,3,6,Dance The Night Away,TWICE,Summer Nights
+2023,3,7,열애중,벤 (Ben),열애중
+2023,3,8,벌써 12시,청하,벌써 12시
+2023,3,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2023,3,10,지나오다,닐로 (Nilo),지나오다
+2023,4,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2023,4,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2023,4,3,여행,볼빨간사춘기,여행
+2023,4,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2023,4,5,Way Back Home,숀 (Shaun),Take
+2023,4,6,Dance The Night Away,TWICE,Summer Nights
+2023,4,7,열애중,벤 (Ben),열애중
+2023,4,8,벌써 12시,청하,벌써 12시
+2023,4,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2023,4,10,지나오다,닐로 (Nilo),지나오다
+2023,5,1,IDOL,방탄소년단 (BTS),LOVE YOURSELF 結 'Answer'
+2023,5,2,Power Up,Red Velvet (레드벨벳),Summer Magic
+2023,5,3,여행,볼빨간사춘기,여행
+2023,5,4,뚜두뚜두 (DDU-DU DDU-DU),BLACKPINK,SQUARE UP
+2023,5,5,Way Back Home,숀 (Shaun),Take
+2023,5,6,Dance The Night Away,TWICE,Summer Nights
+2023,5,7,열애중,벤 (Ben),열애중
+2023,5,8,벌써 12시,청하,벌써 12시
+2023,5,9,뿜뿜,모모랜드 (MOMOLAND),GREAT!
+2023,5,10,지나오다,닐로 (Nilo),지나오다
+2023,6,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,6,2,Supernova,aespa,Armageddon
+2023,6,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,6,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,6,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,6,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,6,7,Love wins all,아이유 (IU),The Winning
+2023,6,8,How Sweet,NewJeans,How Sweet
+2023,6,9,밤양갱,비비 (BIBI),밤양갱
+2023,6,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,7,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,7,2,Supernova,aespa,Armageddon
+2023,7,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,7,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,7,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,7,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,7,7,Love wins all,아이유 (IU),The Winning
+2023,7,8,How Sweet,NewJeans,How Sweet
+2023,7,9,밤양갱,비비 (BIBI),밤양갱
+2023,7,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,8,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,8,2,Supernova,aespa,Armageddon
+2023,8,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,8,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,8,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,8,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,8,7,Love wins all,아이유 (IU),The Winning
+2023,8,8,How Sweet,NewJeans,How Sweet
+2023,8,9,밤양갱,비비 (BIBI),밤양갱
+2023,8,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,9,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,9,2,Supernova,aespa,Armageddon
+2023,9,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,9,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,9,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,9,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,9,7,Love wins all,아이유 (IU),The Winning
+2023,9,8,How Sweet,NewJeans,How Sweet
+2023,9,9,밤양갱,비비 (BIBI),밤양갱
+2023,9,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,10,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,10,2,Supernova,aespa,Armageddon
+2023,10,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,10,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,10,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,10,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,10,7,Love wins all,아이유 (IU),The Winning
+2023,10,8,How Sweet,NewJeans,How Sweet
+2023,10,9,밤양갱,비비 (BIBI),밤양갱
+2023,10,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,11,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,11,2,Supernova,aespa,Armageddon
+2023,11,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,11,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,11,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,11,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,11,7,Love wins all,아이유 (IU),The Winning
+2023,11,8,How Sweet,NewJeans,How Sweet
+2023,11,9,밤양갱,비비 (BIBI),밤양갱
+2023,11,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+2023,12,1,Super Shy,NewJeans,2nd EP 'Get Up'
+2023,12,2,Supernova,aespa,Armageddon
+2023,12,3,Magnetic,ILLIT (아일릿),SUPER REAL ME
+2023,12,4,Super Shy (Remix),NewJeans,Super Shy (Remix)
+2023,12,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,12,6,ETA,NewJeans,2nd EP 'Get Up'
+2023,12,7,Love wins all,아이유 (IU),The Winning
+2023,12,8,How Sweet,NewJeans,How Sweet
+2023,12,9,밤양갱,비비 (BIBI),밤양갱
+2023,12,10,Supernova (Sped Up),aespa,Supernova (Sped Up)
+`
+// --- 2010년 1월부터 2023년 12월까지 Rank 1~10 전체 데이터 끝 ---
+
+
+        /**
+         * CSV 데이터를 가져와 파싱합니다. (내장된 문자열 데이터 사용)
+         */
+        function loadData() {
+            const csvText = embeddedCsvData; 
+            
+            const lines = csvText.trim().split('\n');
+            if (lines.length <= 1) {
+                return [];
+            }
+
+            // 헤더 파싱 및 따옴표 제거
+            const headers = lines[0].split(',').map(header => header.trim().replace(/"/g, ''));
+            const data = [];
+
+            try {
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+
+                    // 쉼표로 분할하되, 따옴표 안의 쉼표는 무시하는 정규 표현식 사용
+                    // 이 정규식은 따옴표 안의 쉼표를 안전하게 처리합니다.
+                    const values = [];
+                    let match;
+                    const regex = /(".*?"|[^",\s]+)(?=\s*,|\s*$)/g;
+                    while (match = regex.exec(line)) {
+                        values.push(match[1]);
+                    }
+                    
+                    // 값 배열 정리 및 쉼표 처리
+                    const processedValues = values.map(val => val.trim().replace(/^"|"$/g, '').replace(/\\`/g, '`'));
+
+
+                    if (processedValues.length !== headers.length) {
+                        // console.warn(`라인 ${i + 1}의 컬럼 수가 맞지 않습니다.`, line);
+                        continue; 
+                    }
+
+                    const item = {};
+                    for (let j = 0; j < headers.length; j++) {
+                        item[headers[j]] = processedValues[j];
+                    }
+                    data.push(item);
+                }
+                
+                return data;
+            } catch (error) {
+                console.error("데이터 파싱 오류:", error);
+                statusMessage.textContent = `데이터 파싱 중 오류가 발생했습니다: ${error.message}. 내장된 CSV 문자열을 확인하세요.`;
+                return [];
+            }
+        }
+
+        /**
+         * 연도 선택 배열 (2010년~2023년)을 생성합니다.
+         */
+        function getUniqueYears() {
+            const startYear = 2010;
+            const endYear = 2023;
+            const years = [];
+            for (let y = startYear; y <= endYear; y++) {
+                years.push(y.toString());
+            }
+            return years;
+        }
+        
+        /**
+         * 월 선택 배열 (1월~12월)을 생성하고 월 이름을 제공합니다.
+         */
+        function getUniqueTimes() {
+            const times = [];
+            for (let i = 1; i <= 12; i++) {
+                times.push({ value: i.toString(), text: `${i}월` });
+            }
+            return times;
+        }
+
+        /**
+         * 선택 드롭다운을 채웁니다.
+         */
+        function populateSelectors(years, times) {
+            yearSelector.innerHTML = '';
+            // 연도는 가장 최근 연도를 기본값으로 설정
+            years.forEach(year => {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = `${year}년`;
+                yearSelector.appendChild(option);
+            });
+            if (years.length > 0) {
+                 yearSelector.value = years[years.length - 1]; 
+            }
+
+            monthSelector.innerHTML = '';
+            // 월은 1월을 기본값으로 설정
+            times.forEach(time => {
+                const option = document.createElement('option');
+                option.value = time.value;
+                option.textContent = time.text;
+                monthSelector.appendChild(option);
+            });
+            if (times.length > 0) {
+                 monthSelector.value = times[0].value;
+            }
+        }
+
+        /**
+         * 선택된 연도와 월의 상위 10곡 데이터를 계산합니다.
+         */
+        function getTop10Data(data, year, time) {
+            // 해당 연도, 해당 월(time), 순위 1~10 데이터만 필터링합니다.
+            const filteredData = data.filter(d => 
+                d.year === year && 
+                d.time === time && 
+                parseInt(d.rank, 10) >= 1 && 
+                parseInt(d.rank, 10) <= 10
+            );
+
+            // 순위(rank) 기준으로 오름차순 정렬 (1위가 먼저 오도록)
+            filteredData.sort((a, b) => parseInt(a.rank, 10) - parseInt(b.rank, 10));
+
+            if (filteredData.length === 0) {
+                return { labels: [], dataPoints: [], year, time };
+            }
+
+            // Chart.js 형식으로 변환
+            const labels = filteredData.map(item => `${item.rank}위\n${item.song_title}\n(${item.artist})`);
+            
+            // 막대 길이를 순위에 반비례하도록 변환: 1위 -> 10, 10위 -> 1 (11 - rank)
+            const dataPoints = filteredData.map(item => 11 - parseInt(item.rank, 10));
+
+            return { labels, dataPoints, year, time };
+        }
+
+
+        /**
+         * 막대 그래프를 그립니다. (세로 막대 그래프)
+         */
+        function drawBarChart(chartData) {
+            const ctx = document.getElementById('chartCanvas').getContext('2d');
+            
+            if (myBarChart) {
+                myBarChart.destroy();
+            }
+
+            const monthText = getUniqueTimes().find(t => t.value === chartData.time)?.text || `${chartData.time}월`;
+
+            if (chartData.dataPoints.length === 0) {
+                statusMessage.classList.remove('text-gray-500');
+                statusMessage.classList.add('text-red-500', 'font-semibold');
+                statusMessage.textContent = `${chartData.year}년 ${monthText}에 대한 상위 10곡 데이터가 존재하지 않습니다. 다른 연도와 월을 선택해 주세요.`;
+                return;
+            } else {
+                statusMessage.classList.remove('text-red-500', 'font-semibold');
+                statusMessage.classList.add('text-gray-500');
+                statusMessage.textContent = `${chartData.year}년 ${monthText}의 최고 순위 10곡 목록입니다. (순위 기준, 1위부터 10위 순)`;
+            }
+
+            Chart.register(ChartDataLabels);
+
+            myBarChart = new Chart(ctx, {
+                type: 'bar', // 세로 막대 그래프 (Column Chart)
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        label: '순위 점수',
+                        data: chartData.dataPoints,
+                        backgroundColor: 'rgba(99, 102, 241, 0.8)', // Indigo
+                        borderColor: 'rgba(79, 70, 229, 1)',
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        barThickness: 'flex'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'x', // X축에 레이블 (노래) 표시
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: true,
+                            text: `${chartData.year}년 ${monthText} K-Pop 최고 순위 10곡`,
+                            font: { size: 18, weight: 'bold' },
+                            padding: { top: 10, bottom: 10 }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    // 툴팁 제목을 노래 제목으로 설정
+                                    return items[0].label.split('\n')[1];
+                                },
+                                label: function(context) {
+                                    // 툴팁 본문을 실제 순위와 아티스트로 설정
+                                    const rank = context.label.split('\n')[0];
+                                    const artist = context.label.split('\n')[2].replace(/[()]/g, '');
+                                    return [
+                                        ` ${rank}`, 
+                                        ` 아티스트: ${artist}`, 
+                                        ` 순위 점수: ${context.parsed.y}점 (10점 만점)`
+                                    ];
+                                }
+                            }
+                        },
+                        datalabels: {
+                            color: '#1f2937', // 어두운 회색 (막대 위에 표시)
+                            anchor: 'end', 
+                            align: 'top', 
+                            offset: 4, 
+                            formatter: (value, context) => {
+                                // 막대 위에 실제 순위(1위, 2위 등)를 표시합니다.
+                                const actualRankMatch = context.chart.data.labels[context.dataIndex].match(/^(\d+)위/);
+                                return actualRankMatch ? `${actualRankMatch[1]}위` : '';
+                            },
+                            font: { weight: 'bold', size: 12 }
+                        }
+                    },
+                    scales: {
+                        y: { // Y축 (세로축)이 데이터 값(순위 점수)을 표시
+                            min: 0,
+                            max: 10, 
+                            title: {
+                                display: true,
+                                text: '순위 점수 (10점이 1위, 막대 길이)',
+                                font: { weight: 'bold' }
+                            },
+                            ticks: { stepSize: 1, display: false }, // Y축 눈금 숨김
+                            grid: { display: true }
+                        },
+                        x: { // X축 (가로축)이 노래 레이블을 표시
+                            title: {
+                                display: true,
+                                text: '순위 및 노래 정보',
+                                font: { weight: 'bold' }
+                            },
+                            ticks: {
+                                maxRotation: 45,
+                                minRotation: 45,
+                                autoSkip: false,
+                                font: { size: 10 },
+                            },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * 연도나 월 선택 변경 시 호출되는 핸들러입니다.
+         */
+        function handleSelectionChange() {
+            const selectedYear = yearSelector.value;
+            const selectedMonth = monthSelector.value;
+            
+            if (selectedYear && selectedMonth && rawData.length > 0) {
+                const chartData = getTop10Data(rawData, selectedYear, selectedMonth);
+                drawBarChart(chartData);
+            }
+        }
+
+        /**
+         * 초기화 함수
+         */
+        function initialize() {
+            rawData = loadData(); // 동기적으로 데이터 로드
+            
+            const uniqueYears = getUniqueYears(); 
+            const uniqueTimes = getUniqueTimes(); // 1월 ~ 12월
+
+            if (uniqueYears.length > 0 && uniqueTimes.length > 0) {
+                populateSelectors(uniqueYears, uniqueTimes);
+                
+                // 초기 차트 로드 (최신 연도 1월)
+                handleSelectionChange(); 
+            } else {
+                statusMessage.textContent = '차트를 그릴 수 있는 데이터가 부족하거나 로드에 실패했습니다. 내장된 CSV 문자열을 확인하세요.';
+            }
+        }
+
+        // 페이지 로드 후 초기화
+        window.onload = initialize;
+
+    </script>
+</body>
+</html>

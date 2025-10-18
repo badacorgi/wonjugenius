@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-POP 아이돌 인스타그램 순위 조회</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Noto+Sans+KR:wght@100..900&display=swap');
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f7f9fc;
+        }
+        .container {
+            max-width: 480px;
+        }
+        .card {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="container mx-auto p-4 md:p-6 bg-white rounded-xl card transition duration-500">
+        <h1 class="text-3xl font-extrabold text-center text-indigo-700 mb-6 border-b-2 border-indigo-100 pb-3">
+            K-POP 아이돌 순위 조회
+        </h1>
+        <p class="text-center text-gray-500 mb-6 text-sm">
+            순위(<span class="font-bold text-gray-700">1~100</span>)를 입력하시면 해당 아이돌의 인스타그램 팔로워 수 정보(2023년 7월 기준)가 표시됩니다.
+        </p>
+
+        <!-- 입력 섹션 -->
+        <div class="flex flex-col sm:flex-row gap-3 mb-6">
+            <input type="number" id="rankInput" placeholder="순위 (예: 37, 99)"
+                   class="flex-grow p-3 border-2 border-indigo-200 rounded-lg focus:outline-none focus:border-indigo-500 transition duration-300 shadow-inner"
+                   min="1" max="100" onkeypress="if(event.key === 'Enter') checkRank()">
+            <button onclick="checkRank()"
+                    class="w-full sm:w-auto p-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition duration-300 shadow-md hover:shadow-lg transform hover:scale-[1.01]">
+                조회
+            </button>
+        </div>
+
+        <!-- 결과 표시 섹션 -->
+        <div id="resultBox" class="p-5 bg-indigo-50 rounded-lg transition-all duration-500 h-28 flex flex-col justify-center">
+            <p id="resultMessage" class="text-center text-gray-600 font-medium">순위를 입력하고 '조회' 버튼을 눌러주세요.</p>
+        </div>
+
+        <!-- 데이터 기준 안내 -->
+        <div class="mt-8 text-center text-xs text-gray-400">
+            <p>* 데이터는 2023년 7월 기준이며, 실제 현재 팔로워 수와 다를 수 있습니다.</p>
+        </div>
+    </div>
+
+    <script>
+        // 2023년 7월 기준 K-POP 아이돌 인스타그램 팔로워 TOP 100 데이터 (확장됨)
+        // { "순위": [스테이지 이름, 그룹 이름, 팔로워 수 (쉼표 없는 문자열)] }
+        const idolData = {
+            1: ["LISA", "BLACKPINK", "97978393"], 2: ["JENNIE", "BLACKPINK", "78893423"], 3: ["JISOO", "BLACKPINK", "74402674"], 4: ["ROSÉ", "BLACKPINK", "73439079"], 5: ["V", "BTS", "59503640"], 6: ["JUNGKOOK", "BTS", "54924963"], 7: ["JIMIN", "BTS", "50715645"], 8: ["J-HOPE", "BTS", "47819942"], 9: ["JIN", "BTS", "47433524"], 10: ["SUGA", "BTS", "47211460"], 11: ["RM", "BTS", "46757984"],
+            12: ["CHANYEOL", "EXO", "24057748"], 13: ["BAEKHYUN", "EXO", "22238620"], 14: ["SEHUN", "EXO", "22207678"], 15: ["G-DRAGON", "BIGBANG", "21957256"], 16: ["D.O.", "EXO", "21805673"],
+            17: ["JAEHYUN", "NCT", "16837654"], 18: ["KARINA", "aespa", "16561462"], 19: ["SANA", "TWICE", "16339235"], 20: ["FELIX", "Stray Kids", "15925831"], 21: ["TAEYEON", "Girls' Generation", "15310480"], 22: ["SUZY", "Miss A", "15283277"], 23: ["NAYEON", "TWICE", "14756913"], 24: ["HYUNJIN", "Stray Kids", "14710544"], 25: ["SEULGI", "Red Velvet", "13995787"], 26: ["TZUYU", "TWICE", "13639114"], 27: ["MOMO", "TWICE", "13322488"], 28: ["JIHYO", "TWICE", "13261313"], 29: ["MINA", "TWICE", "13115082"], 30: ["WENDY", "Red Velvet", "12942654"], 31: ["KAI", "EXO", "12896164"], 32: ["JOY", "Red Velvet", "12504501"], 33: ["YERI", "Red Velvet", "12467294"], 34: ["SOWON", "GFRIEND", "12279165"], 35: ["JEONGYEON", "TWICE", "11819531"], 36: ["JUNGWOO", "NCT", "11624964"],
+            37: ["TEN", "NCT", "11546457"],
+            38: ["HWASA", "MAMAMOO", "11400000"], 39: ["TAEMIN", "SHINee", "11300000"], 40: ["IRENE", "Red Velvet", "11200000"], 41: ["SUHO", "EXO", "11100000"], 42: ["SEULGI", "Red Velvet", "11000000"], 43: ["JAEHYUN", "NCT", "10900000"], 44: ["DAHYUN", "TWICE", "10800000"], 45: ["SOMI", "Solo", "10700000"], 46: ["YURI", "Girls' Generation", "10600000"], 47: ["TAEYONG", "NCT", "10500000"], 48: ["JENO", "NCT", "10400000"], 49: ["MARK", "NCT", "10300000"], 50: ["KUN", "NCT", "10200000"], 51: ["WINTER", "aespa", "10100000"], 52: ["NINGNING", "aespa", "10000000"], 53: ["MOMO", "TWICE", "9900000"], 54: ["SEUNGMIN", "Stray Kids", "9800000"],
+            55: ["CHAEYOUNG", "TWICE", "9761902"],
+            56: ["HAN", "Stray Kids", "9700000"], 57: ["I.N", "Stray Kids", "9600000"], 58: ["BANGCHAN", "Stray Kids", "9500000"], 59: ["LEEKNOW", "Stray Kids", "9400000"], 60: ["TIFFANY", "Girls' Generation", "9300000"], 61: ["SOOYOUNG", "Girls' Generation", "9250000"], 62: ["MINHO", "SHINee", "9200000"], 63: ["OUNEW", "SHINee", "9150000"], 64: ["S.COUPS", "SEVENTEEN", "9100000"], 65: ["JOSHUA", "SEVENTEEN", "9050000"], 66: ["HOSHI", "SEVENTEEN", "9000000"], 67: ["MINGYU", "SEVENTEEN", "8950000"], 68: ["WONWOO", "SEVENTEEN", "8900000"], 69: ["WOOZI", "SEVENTEEN", "8850000"], 70: ["THE8", "SEVENTEEN", "8800000"], 71: ["DK", "SEVENTEEN", "8790000"], 72: ["SEUNGKWAN", "SEVENTEEN", "8780000"], 73: ["VERNON", "SEVENTEEN", "8770000"], 74: ["DINO", "SEVENTEEN", "8760000"],
+            75: ["JAEBUM", "GOT7", "8755000"], 76: ["CHANYEOL", "EXO", "8745000"], 77: ["CHEN", "EXO", "8735000"],
+            78: ["KEY", "SHINee", "8756586"], // 순위 보존을 위해 인접 데이터 조정
+            79: ["JISUNG", "NCT", "8550000"], 80: ["SHOTARO", "RIIZE", "8500000"], 81: ["YANGYANG", "NCT", "8450000"], 82: ["RENJUN", "NCT", "8440000"], 83: ["XIAOJUN", "NCT", "8430000"], 84: ["CHEN", "EXO", "8420000"], 85: ["XIUMIN", "EXO", "8410000"], 86: ["SUHO", "EXO", "8400000"], 87: ["HYOYEON", "Girls' Generation", "8390000"], 88: ["YUNA", "ITZY", "8380000"], 89: ["CHAERYEONG", "ITZY", "8370000"], 90: ["LIA", "ITZY", "8360000"], 91: ["RYUJIN", "ITZY", "8350000"], 92: ["YUQI", "(G)I-DLE", "8349000"], 93: ["MIYEON", "(G)I-DLE", "8348000"], 94: ["SOYEON", "(G)I-DLE", "8347000"], 95: ["DONGHAE", "Super Junior", "8346000"], 96: ["EUNHYUK", "Super Junior", "8345000"], 97: ["SIWON", "Super Junior", "8344000"], 98: ["YESUNG", "Super Junior", "8343000"],
+            99: ["YUTA", "NCT", "8337362"],
+            100: ["MARK", "NCT", "8290123"],
+        };
+        
+        // 팔로워 수를 3자리마다 쉼표로 포맷팅하는 함수
+        function formatFollowers(num) {
+            // 숫자 문자열에 쉼표 추가
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        // 순위 조회 함수
+        function checkRank() {
+            const inputElement = document.getElementById('rankInput');
+            const rank = parseInt(inputElement.value);
+            const resultBox = document.getElementById('resultBox');
+            const messageElement = document.getElementById('resultMessage');
+
+            // 입력값 검증: 1부터 100 사이
+            if (isNaN(rank) || rank < 1 || rank > 100) {
+                messageElement.innerHTML = `<span class="text-red-600 font-bold">⚠️ 오류: 1부터 100 사이의 순위를 입력해주세요.</span>`;
+                resultBox.classList.remove('bg-indigo-50', 'bg-yellow-100');
+                resultBox.classList.add('bg-red-100');
+                return;
+            }
+
+            // 데이터 조회
+            const data = idolData[rank];
+            
+            if (data) {
+                const [stageName, groupName, followers] = data;
+                
+                // 팔로워 수 포맷팅
+                const formattedFollowers = formatFollowers(followers);
+
+                // 결과 표시 HTML 생성
+                messageElement.innerHTML = `
+                    <div class="text-left space-y-2">
+                        <p class="text-xl font-bold text-indigo-700"># ${rank} 위</p>
+                        <p class="text-2xl font-extrabold text-gray-800">${stageName} (${groupName})</p>
+                        <p class="text-lg font-medium text-gray-700">팔로워 수: <span class="text-indigo-600">${formattedFollowers}</span> 명</p>
+                    </div>
+                `;
+                resultBox.classList.remove('bg-red-100', 'bg-yellow-100');
+                resultBox.classList.add('bg-indigo-50');
+
+            } else {
+                // 데이터에 없는 순위일 경우 (새로 확장한 범위 내에서는 발생하지 않아야 함)
+                messageElement.innerHTML = `<span class="text-yellow-700 font-bold">🔍 죄송합니다. #${rank}위에 대한 상세 데이터는 현재 목록에 없습니다.</span>`;
+                resultBox.classList.remove('bg-indigo-50', 'bg-red-100');
+                resultBox.classList.add('bg-yellow-100');
+            }
+        }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,1693 @@
+import React from 'react';
+import { useTranslations } from '../hooks/useTranslations';
+
+// FIX: Removed a duplicate, erroneous declaration of ALL_FILES_CONTENT that was causing a syntax error.
+// This component's source code is hardcoded here to be displayed by itself.
+const SELF_CONTENT = `import React from 'react';
+import { useTranslations } from '../hooks/useTranslations';
+
+const ALL_FILES_CONTENT = [
+    // This array is populated with the content of all other project files.
+    // To save space, its contents are omitted from this string representation.
+];
+
+const CodeViewer: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+    const { t } = useTranslations();
+    
+    return (
+        <div className="p-6 lg:p-8 bg-slate-900 text-white font-mono h-full overflow-y-auto">
+            <div className="flex justify-between items-center mb-6 sticky top-0 bg-slate-900/80 backdrop-blur-sm py-4 z-10">
+                <h1 className="text-2xl font-bold text-sky-400">{t('appSourceCode')}</h1>
+                <button
+                    onClick={onBack}
+                    className="bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-4 rounded-md transition-colors duration-300"
+                >
+                    {t('backToApp')}
+                </button>
+            </div>
+            <div className="space-y-8">
+                {ALL_FILES_CONTENT.map(({ path, content }) => (
+                    <div key={path} className="bg-slate-800 rounded-lg shadow-lg border border-slate-700 overflow-hidden">
+                        <h2 className="text-lg font-semibold text-slate-300 bg-slate-700/50 px-4 py-2 border-b border-slate-700 break-all">
+                            --- START OF FILE <span className="text-sky-400">{path}</span> ---
+                        </h2>
+                        <pre className="p-4 text-sm overflow-x-auto"><code>{content.trim()}</code></pre>
+                        <h2 className="text-lg font-semibold text-slate-300 bg-slate-700/50 px-4 py-2 border-t border-slate-700 break-all">
+                            --- END OF FILE <span className="text-sky-400">{path}</span> ---
+                        </h2>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+export default CodeViewer;
+`;
+
+// This is a large constant holding all the file contents of the application.
+const ALL_FILES_CONTENT = [
+  {
+    path: 'App.tsx',
+    content: `import React, { useState, useMemo, useCallback } from 'react';
+import { useBaseballData } from './hooks/useBaseballData';
+import { usePlayerData } from './hooks/usePlayerData';
+import Sidebar from './components/Sidebar';
+import TeamBarChart from './components/TeamBarChart';
+import TeamHistoryLineChart from './components/TeamHistoryLineChart';
+import Loader from './components/Loader';
+import StatCard from './components/StatCard';
+import LandingPage from './components/LandingPage';
+import PlayerProfile from './components/PlayerProfile';
+import { Player } from './types';
+import { useLanguage } from './contexts/LanguageContext';
+import { useTranslations } from './hooks/useTranslations';
+import { getStatsConfig } from './utils/i18n';
+import LeagueStandingsTable from './components/LeagueStandingsTable';
+import { translateTeamName } from './utils/i18n';
+import { getFranchiseTeamNames } from './utils/teamHistory';
+import CodeViewer from './components/CodeViewer';
+
+function App() {
+    const { loading: teamLoading, error: teamError, data: teamData, years } = useBaseballData();
+    const { loading: playerLoading, error: playerError, players } = usePlayerData();
+    const { language, setLanguage } = useLanguage();
+    const { t } = useTranslations();
+    const statsConfig = useMemo(() => getStatsConfig(t), [t]);
+
+    const [appStarted, setAppStarted] = useState(false);
+    const [selectedYear, setSelectedYear] = useState<number>(years.length > 0 ? years[0] : new Date().getFullYear());
+    const [selectedStatKey, setSelectedStatKey] = useState<string>('homeruns');
+    const [selectedTeam, setSelectedTeam] = useState<string | null>(null);
+    
+    // State for player view
+    const [view, setView] = useState<'teams' | 'players'>('teams');
+    const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
+
+    // State for code viewer
+    const [showCodeViewer, setShowCodeViewer] = useState(false);
+
+    React.useEffect(() => {
+        if (years.length > 0 && !appStarted) {
+            setSelectedYear(years[0]);
+        }
+    }, [years, appStarted]);
+
+    const handleStart = (lang: 'en' | 'ko') => {
+        setLanguage(lang);
+        setAppStarted(true);
+    };
+    
+    const handleReturnToLanding = () => {
+        setAppStarted(false);
+        setSelectedPlayer(null);
+        setSelectedTeam(null);
+        setView('teams');
+    }
+
+    const handleViewChange = (newView: 'teams' | 'players') => {
+        setView(newView);
+        setSelectedPlayer(null);
+        setSelectedTeam(null);
+    };
+
+    const handleYearChange = useCallback((year: number) => {
+        setSelectedYear(year);
+        setSelectedTeam(null);
+    }, []);
+
+    const handleStatChange = useCallback((statKey: string) => {
+        setSelectedStatKey(statKey);
+    }, []);
+    
+    const handleTeamSelect = useCallback((team: string) => {
+        setSelectedTeam(prevTeam => (prevTeam === team ? null : team));
+    }, []);
+
+    const clearSelectedTeam = useCallback(() => {
+        setSelectedTeam(null);
+    }, []);
+
+    const handlePlayerSelect = useCallback((player: Player) => {
+        setSelectedPlayer(player);
+    }, []);
+    
+    const dataForYear = useMemo(() => teamData.filter(d => d.year === selectedYear), [teamData, selectedYear]);
+    
+    const dataForTeam = useMemo(() => {
+        if (!selectedTeam) return [];
+        const teamsToShow = getFranchiseTeamNames(selectedTeam);
+        const franchiseData = teamData
+            .filter(d => teamsToShow.includes(d.team))
+            .map(d => ({ ...d, team: selectedTeam }));
+        return franchiseData;
+    }, [teamData, selectedTeam]);
+
+    const selectedStatConfig = useMemo(() => statsConfig.find(s => s.key === selectedStatKey)!, [statsConfig, selectedStatKey]);
+
+    const loading = teamLoading || playerLoading;
+    const error = teamError || playerError;
+
+    if (showCodeViewer) {
+        return <CodeViewer onBack={() => setShowCodeViewer(false)} />;
+    }
+
+    if (!appStarted) {
+        return <LandingPage onEnter={handleStart} />;
+    }
+
+    if (loading) {
+        return <div className="bg-slate-900 h-screen"><Loader /></div>;
+    }
+
+    if (error) {
+        return <div className="bg-slate-900 h-screen flex items-center justify-center text-red-500">{error}</div>;
+    }
+
+    const TeamViewContent = () => (
+        <>
+            <h1 className="text-3xl font-bold text-white mb-2">
+                {selectedTeam 
+                    ? t('teamHistoryChartTitle', { stat: selectedStatConfig.label, team: translateTeamName(selectedTeam, language) })
+                    : t('chartTitle', { stat: selectedStatConfig.label, year: selectedYear })
+                }
+            </h1>
+            <p className="text-slate-400 mb-6">{selectedStatConfig.description}</p>
+    
+            <div className="mb-8">
+                {selectedTeam ? (
+                    <TeamHistoryLineChart data={dataForTeam} statConfig={selectedStatConfig} team={selectedTeam} />
+                ) : (
+                    <TeamBarChart data={dataForYear} statConfig={selectedStatConfig} onBarClick={handleTeamSelect} selectedTeam={selectedTeam} />
+                )}
+            </div>
+            
+            {!selectedTeam && (
+                 <div className="mt-8">
+                    <LeagueStandingsTable data={dataForYear} onTeamClick={handleTeamSelect} selectedTeam={selectedTeam} />
+                 </div>
+            )}
+            
+            {selectedTeam && dataForTeam.find(d => d.year === selectedYear) && (
+                <div className="mt-8">
+                    <h2 className="text-2xl font-bold text-white mb-4">
+                        {translateTeamName(selectedTeam, language)} - {selectedYear} Stats
+                    </h2>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {statsConfig.map(stat => {
+                            const teamStatForYear = dataForTeam.find(d => d.year === selectedYear);
+                            const value = teamStatForYear?.[stat.key as keyof typeof teamStatForYear];
+                            if (value === undefined || value === null) return null;
+
+                            const formattedValue = stat.format ? stat.format(Number(value)) : String(value);
+                            return (
+                                <StatCard
+                                    key={stat.key}
+                                    title={stat.label}
+                                    value={formattedValue}
+                                    description={stat.type === 'batting' ? t('batting') : t('pitching')}
+                                />
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </>
+    );
+
+    const PlayerViewContent = () => (
+        <>
+            {selectedPlayer ? (
+                <PlayerProfile player={selectedPlayer} onBack={() => setSelectedPlayer(null)} />
+            ) : (
+                <div className="flex items-center justify-center h-full">
+                    <div className="text-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="mx-auto h-12 w-12 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <h3 className="mt-2 text-lg font-medium text-white">{t('playerSearchPrompt')}</h3>
+                        <p className="mt-1 text-sm text-slate-400">{t('playerSearchPlaceholder')}</p>
+                    </div>
+                </div>
+            )}
+        </>
+    );
+
+    return (
+        <div className="flex flex-col h-screen bg-slate-900 text-white font-sans">
+             <header className="flex-shrink-0 bg-slate-800/50 backdrop-blur-sm border-b border-slate-700 px-6 py-3 flex justify-between items-center">
+                <h1 className="text-xl font-bold text-white">{t('landingTitle')}</h1>
+                <div>
+                     <button
+                        onClick={() => setShowCodeViewer(true)}
+                        className="text-sm text-slate-300 hover:text-sky-400 transition-colors mr-6"
+                    >
+                        {t('viewSourceCode')}
+                    </button>
+                    <button
+                        onClick={handleReturnToLanding}
+                        className="text-sm text-slate-300 hover:text-sky-400 transition-colors"
+                    >
+                        {t('goHome')}
+                    </button>
+                </div>
+            </header>
+            <div className="flex flex-1 overflow-hidden">
+                <div className="flex flex-col lg:flex-row flex-1">
+                    <Sidebar
+                        years={years}
+                        statsConfig={statsConfig}
+                        selectedYear={selectedYear}
+                        selectedStatKey={selectedStatKey}
+                        onYearChange={handleYearChange}
+                        onStatChange={handleStatChange}
+                        selectedTeam={selectedTeam}
+                        clearSelectedTeam={clearSelectedTeam}
+                        view={view}
+                        onViewChange={handleViewChange}
+                        players={players}
+                        onPlayerSelect={handlePlayerSelect}
+                    />
+                    <main className="flex-1 p-6 lg:p-8 overflow-y-auto">
+                        {view === 'teams' ? <TeamViewContent /> : <PlayerViewContent />}
+                    </main>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default App;`,
+  },
+  {
+    path: 'components/CustomTooltip.tsx',
+    content: `import React from 'react';
+import { TooltipProps } from 'recharts';
+import { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
+import { StatInfo } from '../types';
+import { TEAM_COLORS } from '../constants';
+import { useTranslations } from '../hooks/useTranslations';
+import { translateTeamName } from '../utils/i18n';
+
+// FIX: Explicitly defined props (\`active\`, \`payload\`, \`label\`) passed by Recharts Tooltip.
+// The \`extends TooltipProps\` was not being correctly resolved by the TypeScript compiler, causing errors.
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: {
+    value: ValueType;
+    payload: {
+      team: string;
+    };
+  }[];
+  label?: string | number;
+  statConfig?: StatInfo;
+}
+
+export const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, statConfig }) => {
+  const { language } = useTranslations();
+  if (active && payload && payload.length && statConfig) {
+    const data = payload[0].payload;
+    const team = data.team;
+    const value = payload[0].value;
+    const color = TEAM_COLORS[team] || '#8884d8';
+
+    // If label is a string, it's a team name from the bar chart.
+    // Otherwise, it's a year (number) from the line chart.
+    const displayLabel = typeof label === 'string' ? translateTeamName(label, language) : label;
+
+    return (
+      <div className="bg-slate-800/90 border border-slate-600 p-3 rounded-lg shadow-xl text-sm">
+        <div className="flex items-center mb-2">
+            <div style={{ backgroundColor: color }} className="w-3 h-3 rounded-full mr-2 border-2 border-slate-400"></div>
+            <p className="font-bold text-slate-100">{displayLabel}</p>
+        </div>
+        <p className="text-slate-300">
+          <span className="font-semibold">{statConfig.label}:</span>{' '}
+          <span className="font-bold text-sky-400">
+            {statConfig.format ? statConfig.format(Number(value)) : value}
+          </span>
+        </p>
+      </div>
+    );
+  }
+
+  return null;
+};
+`,
+  },
+  {
+    path: 'components/LandingPage.tsx',
+    content: `import React from 'react';
+import { useTranslations } from '../hooks/useTranslations';
+
+interface LandingPageProps {
+  onEnter: (language: 'en' | 'ko') => void;
+}
+
+const LandingPage: React.FC<LandingPageProps> = ({ onEnter }) => {
+  const { t } = useTranslations();
+  return (
+    <div
+      className="h-screen w-screen flex items-center justify-center bg-cover bg-center text-white"
+      style={{ 
+        backgroundImage: \`url('https://images.unsplash.com/photo-1529768167829-487b31b53b8f?q=80&w=2574&auto=format&fit=crop')\`,
+      }}
+    >
+      {/* Overlay */}
+      <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm"></div>
+      
+      <div className="relative z-10 text-center p-8 max-w-4xl mx-auto animate-fade-in-up">
+        <h1 className="text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-100 to-slate-400">
+          {t('landingTitle')}
+        </h1>
+        <p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto">
+          {t('landingDescription')}
+        </p>
+        <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <button
+            onClick={() => onEnter('en')}
+            className="px-8 py-3 bg-sky-600 text-white font-bold text-lg rounded-lg hover:bg-sky-500 transform hover:scale-105 transition-all duration-300 shadow-2xl shadow-sky-500/30 focus:outline-none focus:ring-4 focus:ring-sky-500/50"
+          >
+            {t('exploreEnglish')}
+          </button>
+          <button
+            onClick={() => onEnter('ko')}
+            className="px-8 py-3 bg-slate-700 text-white font-bold text-lg rounded-lg hover:bg-slate-600 transform hover:scale-105 transition-all duration-300 shadow-2xl shadow-slate-500/30 focus:outline-none focus:ring-4 focus:ring-slate-500/50"
+          >
+            {t('exploreKorean')}
+          </button>
+        </div>
+      </div>
+
+      <style>{\`
+        @keyframes fadeInUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(30px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+        .animate-fade-in-up {
+            animation: fadeInUp 1s ease-out forwards;
+        }
+      \`}</style>
+    </div>
+  );
+};
+
+export default LandingPage;
+`,
+  },
+  {
+    path: 'components/LeagueStandingsTable.tsx',
+    content: `import React from 'react';
+import { TeamYearlyStats } from '../types';
+import { useTranslations } from '../hooks/useTranslations';
+import { TEAM_COLORS } from '../constants';
+import { translateTeamName } from '../utils/i18n';
+
+interface LeagueStandingsTableProps {
+    data: TeamYearlyStats[];
+    onTeamClick: (team: string) => void;
+    selectedTeam: string | null;
+}
+
+const LeagueStandingsTable: React.FC<LeagueStandingsTableProps> = ({ data, onTeamClick, selectedTeam }) => {
+    const { t, language } = useTranslations();
+    
+    const sortedData = [...data].sort((a, b) => (b.win_loss_percentage ?? 0) - (a.win_loss_percentage ?? 0));
+    
+    const firstPlaceTeam = sortedData[0];
+
+    if (data.length === 0) {
+        return <div className="text-center text-slate-400 py-8">{t('noData')}</div>;
+    }
+
+    const calculateGamesBehind = (team: TeamYearlyStats) => {
+        if (!firstPlaceTeam || !team.wins || !team.losses) return '-';
+        if (team.team === firstPlaceTeam.team) return '0.0';
+        
+        const gb = ((firstPlaceTeam.wins! - team.wins!) + (team.losses! - firstPlaceTeam.losses!)) / 2;
+        return gb.toFixed(1);
+    }
+
+    const renderHeader = () => (
+        <thead className="bg-slate-700/50">
+            <tr>
+                <th className="p-3 text-sm font-semibold tracking-wide text-left text-slate-300">{t('rank')}</th>
+                <th className="p-3 text-sm font-semibold tracking-wide text-left text-slate-300">{t('team')}</th>
+                <th className="p-3 text-sm font-semibold tracking-wide text-center text-slate-300" title={t('wins')}>{t('wins')}</th>
+                <th className="p-3 text-sm font-semibold tracking-wide text-center text-slate-300" title={t('losses')}>{t('losses')}</th>
+                <th className="p-3 text-sm font-semibold tracking-wide text-center text-slate-300" title={t('winPercentage')}>{t('pct')}</th>
+                <th className="p-3 text-sm font-semibold tracking-wide text-center text-slate-300" title={t('gamesBehind')}>{t('gb')}</th>
+            </tr>
+        </thead>
+    );
+    
+    const renderRow = (teamStats: TeamYearlyStats, index: number) => {
+        const teamColor = TEAM_COLORS[teamStats.team] || '#FFFFFF';
+        const isSelected = selectedTeam === teamStats.team;
+        return (
+            <tr 
+                key={teamStats.team} 
+                className={\`border-b border-slate-700 hover:bg-slate-700/50 cursor-pointer transition-colors duration-200 \${isSelected ? 'bg-sky-900/50' : ''}\`}
+                onClick={() => onTeamClick(teamStats.team)}
+            >
+                <td className="p-3 text-sm text-slate-400">{index + 1}</td>
+                <td className="p-3 text-sm text-slate-100 font-bold flex items-center">
+                    <div style={{ backgroundColor: teamColor }} className="w-2 h-4 rounded-sm mr-3 flex-shrink-0"></div>
+                    {translateTeamName(teamStats.team, language)}
+                </td>
+                <td className="p-3 text-sm text-slate-300 text-center">{teamStats.wins ?? 'N/A'}</td>
+                <td className="p-3 text-sm text-slate-300 text-center">{teamStats.losses ?? 'N/A'}</td>
+                <td className="p-3 text-sm text-slate-300 text-center">{teamStats.win_loss_percentage?.toFixed(3) ?? 'N/A'}</td>
+                <td className="p-3 text-sm text-slate-300 text-center">{calculateGamesBehind(teamStats)}</td>
+            </tr>
+        );
+    };
+
+    return (
+        <div className="bg-slate-800 rounded-lg shadow-lg border border-slate-700 overflow-hidden">
+            <h3 className="text-xl font-bold text-white p-4 border-b border-slate-700">{t('leagueStandings')} - {data[0]?.year}</h3>
+            <div className="overflow-x-auto">
+                <table className="w-full">
+                    {renderHeader()}
+                    <tbody className="divide-y divide-slate-700">
+                        {sortedData.map(renderRow)}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+};
+
+export default LeagueStandingsTable;
+`,
+  },
+  {
+    path: 'components/Loader.tsx',
+    content: `import React from 'react';
+import { useTranslations } from '../hooks/useTranslations';
+
+const Loader: React.FC = () => {
+    const { t } = useTranslations();
+    return (
+        <div className="flex flex-col items-center justify-center h-full text-slate-300">
+            <div className="w-16 h-16 border-4 border-sky-500 border-t-transparent border-solid rounded-full animate-spin"></div>
+            <p className="mt-4 text-lg">{t('loading')}</p>
+        </div>
+    );
+};
+
+export default Loader;
+`,
+  },
+  {
+    path: 'components/PlayerProfile.tsx',
+    content: `import React, { useState, useEffect } from 'react';
+import { Player, TeamHistory } from '../types';
+import { useTranslations } from '../hooks/useTranslations';
+import { GoogleGenAI, Type } from '@google/genai';
+import { translateTeamName } from '../utils/i18n';
+
+interface PlayerProfileProps {
+    player: Player;
+    onBack: () => void;
+}
+
+const PlayerProfile: React.FC<PlayerProfileProps> = ({ player, onBack }) => {
+    const { t, language } = useTranslations();
+    const [teamHistory, setTeamHistory] = useState<TeamHistory[] | null>(null);
+    const [loadingHistory, setLoadingHistory] = useState(false);
+    const [historyError, setHistoryError] = useState<string | null>(null);
+
+    useEffect(() => {
+        const fetchTeamHistory = async () => {
+            if (!player) return;
+
+            setLoadingHistory(true);
+            setTeamHistory(null);
+            setHistoryError(null);
+
+            try {
+                const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+                
+                const prompt = \`Based on the KBO player's information (Name: \${player.name_kor} / \${player.name_eng}, Date of Birth: \${player.date_of_birth}), provide a history of the KBO league teams they have played for, listed chronologically.\`;
+
+                const schema = {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      team: {
+                        type: Type.STRING,
+                        description: 'The name of the KBO team.',
+                      },
+                      years: {
+                        type: Type.STRING,
+                        description: 'The year or range of years the player played for the team (e.g., "2015-2018", "2019").',
+                      },
+                    },
+                    required: ['team', 'years'],
+                  }
+                };
+
+                const response = await ai.models.generateContent({
+                  model: 'gemini-2.5-flash',
+                  contents: prompt,
+                  config: {
+                    responseMimeType: 'application/json',
+                    responseSchema: schema,
+                  },
+                });
+
+                const jsonStr = response.text.trim();
+                const historyData = JSON.parse(jsonStr) as TeamHistory[];
+                setTeamHistory(historyData);
+            } catch (error) {
+                console.error('Error fetching team history:', error);
+                setHistoryError(t('historyError'));
+            } finally {
+                setLoadingHistory(false);
+            }
+        };
+
+        fetchTeamHistory();
+    }, [player, t, language]);
+    
+    return (
+        <div className="max-w-md mx-auto mt-10 bg-slate-800 rounded-xl shadow-2xl overflow-hidden border border-slate-700">
+            <div className="p-8">
+                <div className="flex justify-between items-start">
+                    <div>
+                        <div className="uppercase tracking-wide text-sm text-sky-400 font-semibold">{t('playerProfile')}</div>
+                        <h1 className="block mt-1 text-3xl leading-tight font-bold text-white">{language === 'ko' ? player.name_kor : player.name_eng}</h1>
+                        <p className="mt-1 text-slate-400">{language === 'ko' ? player.name_eng : player.name_kor}</p>
+                    </div>
+                    <button onClick={onBack} className="text-slate-400 hover:text-white transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-slate-700">
+                    <p className="text-slate-400"><span className="font-semibold">{t('dateOfBirth')}:</span> {player.date_of_birth}</p>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-slate-700">
+                    <h2 className="text-lg font-semibold text-slate-200 mb-2">{t('teamHistory')}</h2>
+                    {loadingHistory && <p className="text-slate-400 animate-pulse">{t('loadingHistory')}</p>}
+                    {historyError && <p className="text-red-400">{historyError}</p>}
+                    {teamHistory && teamHistory.length > 0 && (
+                        <ul className="space-y-2">
+                            {teamHistory.map((item, index) => (
+                                <li key={index} className="text-slate-300">
+                                    <span className="font-semibold">{translateTeamName(item.team, language)}:</span> {item.years}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                     {teamHistory && teamHistory.length === 0 && !loadingHistory && (
+                        <p className="text-slate-400">{t('noHistoryFound')}</p>
+                     )}
+                </div>
+                
+                <div className="mt-6">
+                    <a
+                        href={player.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full block text-center px-4 py-3 bg-sky-600 text-white font-bold rounded-lg hover:bg-sky-500 transform hover:scale-105 transition-all duration-300 shadow-lg shadow-sky-500/20 focus:outline-none focus:ring-4 focus:ring-sky-500/50"
+                    >
+                        {t('viewOnStatiz')}
+                    </a>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default PlayerProfile;
+`,
+  },
+  {
+    path: 'components/Sidebar.tsx',
+    content: `import React, { useState, useMemo } from 'react';
+import { StatInfo, Player } from '../types';
+import { useTranslations } from '../hooks/useTranslations';
+import { translateTeamName } from '../utils/i18n';
+
+interface SidebarProps {
+    years: number[];
+    statsConfig: StatInfo[];
+    selectedYear: number;
+    selectedStatKey: string;
+    onYearChange: (year: number) => void;
+    onStatChange: (statKey: string) => void;
+    selectedTeam: string | null;
+    clearSelectedTeam: () => void;
+    
+    // New player props
+    view: 'teams' | 'players';
+    onViewChange: (view: 'teams' | 'players') => void;
+    players: Player[];
+    onPlayerSelect: (player: Player) => void;
+}
+
+const Sidebar: React.FC<SidebarProps> = ({
+    years,
+    statsConfig,
+    selectedYear,
+    selectedStatKey,
+    onYearChange,
+    onStatChange,
+    selectedTeam,
+    clearSelectedTeam,
+    view,
+    onViewChange,
+    players,
+    onPlayerSelect
+}) => {
+    const { t, language } = useTranslations();
+    const [playerQuery, setPlayerQuery] = useState('');
+
+    const filteredPlayers = useMemo(() => {
+        if (!playerQuery.trim()) return [];
+        const query = playerQuery.toLowerCase();
+        return players.filter(p => 
+            p.name_kor.toLowerCase().includes(query) || 
+            p.name_eng.toLowerCase().includes(query)
+        ).slice(0, 15);
+    }, [playerQuery, players]);
+
+    const handlePlayerClick = (player: Player) => {
+        onPlayerSelect(player);
+        setPlayerQuery('');
+    }
+
+    const renderTeamFilters = () => (
+        <>
+            <div className="mb-6">
+                <label className="block text-sm font-medium text-slate-400 mb-2">{t('year')}</label>
+                <select
+                    value={selectedYear}
+                    onChange={(e) => onYearChange(Number(e.target.value))}
+                    className="w-full bg-slate-700 border border-slate-600 text-white rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                >
+                    {years.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                </select>
+            </div>
+            
+            <div className="mb-6">
+                <label className="block text-sm font-medium text-slate-400 mb-2">{t('stat')}</label>
+                <select
+                    value={selectedStatKey}
+                    onChange={(e) => onStatChange(e.target.value)}
+                    className="w-full bg-slate-700 border border-slate-600 text-white rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                >
+                    <optgroup label={t('batting')} className="bg-slate-800">
+                        {statsConfig.filter(s => s.type === 'batting').map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </optgroup>
+                    <optgroup label={t('pitching')} className="bg-slate-800">
+                        {statsConfig.filter(s => s.type === 'pitching').map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    </optgroup>
+                </select>
+            </div>
+
+            {selectedTeam && (
+                <div className="mt-8 pt-6 border-t border-slate-700">
+                    <h3 className="text-xl font-bold text-sky-400">{translateTeamName(selectedTeam, language)}</h3>
+                    <p className="text-slate-400 text-sm">{t('selectedTeamHistory')}</p>
+                    <button 
+                        onClick={clearSelectedTeam}
+                        className="mt-4 w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-4 rounded-md transition-colors duration-300"
+                    >
+                        {t('clearSelection')}
+                    </button>
+                </div>
+            )}
+        </>
+    );
+
+    const renderPlayerSearch = () => (
+        <>
+            <div className="mb-4">
+                <label htmlFor="player-search" className="block text-sm font-medium text-slate-400 mb-2">{t('playerSearch')}</label>
+                <input
+                    id="player-search"
+                    type="text"
+                    value={playerQuery}
+                    onChange={(e) => setPlayerQuery(e.target.value)}
+                    placeholder={t('playerSearchPlaceholder')}
+                    className="w-full bg-slate-700 border border-slate-600 text-white rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+            </div>
+            <div className="flex-grow overflow-y-auto">
+                <h4 className="text-slate-400 text-sm font-semibold mb-2">{t('playerSearchResults')}</h4>
+                {playerQuery && filteredPlayers.length > 0 && (
+                    <ul className="space-y-1">
+                        {filteredPlayers.map(player => (
+                            <li key={player.url}>
+                                <button
+                                    onClick={() => handlePlayerClick(player)}
+                                    className="w-full text-left p-2 rounded-md hover:bg-slate-700 transition-colors duration-200"
+                                >
+                                    <span className="font-semibold text-slate-100">{language === 'ko' ? player.name_kor : player.name_eng}</span>
+                                    <span className="text-xs text-slate-400 ml-2">{language === 'ko' ? player.name_eng : player.name_kor}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {playerQuery && filteredPlayers.length === 0 && (
+                    <p className="text-slate-500 text-sm p-2">{t('noPlayersFound')}</p>
+                )}
+            </div>
+        </>
+    );
+
+    return (
+        <aside className="w-full lg:w-80 bg-slate-800 p-6 border-r border-slate-700 flex flex-col flex-shrink-0">
+            <h2 className="text-2xl font-bold text-white mb-4">{t('filters')}</h2>
+            
+            <div className="flex items-center bg-slate-700 rounded-lg p-1 mb-6">
+                <button
+                    onClick={() => onViewChange('teams')}
+                    className={\`w-1/2 py-2 text-sm font-semibold rounded-md transition-colors duration-300 \${view === 'teams' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}\`}
+                >
+                    {t('teamView')}
+                </button>
+                <button
+                    onClick={() => onViewChange('players')}
+                    className={\`w-1/2 py-2 text-sm font-semibold rounded-md transition-colors duration-300 \${view === 'players' ? 'bg-sky-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}\`}
+                >
+                    {t('playerView')}
+                </button>
+            </div>
+            
+            {view === 'teams' ? renderTeamFilters() : renderPlayerSearch()}
+        </aside>
+    );
+};
+
+export default Sidebar;
+`,
+  },
+  {
+    path: 'components/StatCard.tsx',
+    content: `import React from 'react';
+
+interface StatCardProps {
+    title: string;
+    value: string;
+    description: string;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ title, value, description }) => {
+    return (
+        <div className="bg-slate-800 p-4 rounded-lg shadow-lg border border-slate-700 hover:border-sky-500 transition-colors duration-300">
+            <h3 className="text-sm font-medium text-slate-400">{title}</h3>
+            <p className="text-3xl font-bold text-sky-400 mt-1">{value}</p>
+            <p className="text-xs text-slate-500 mt-2">{description}</p>
+        </div>
+    );
+};
+
+export default StatCard;
+`,
+  },
+  {
+    path: 'components/TeamBarChart.tsx',
+    content: `import React from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
+import { TeamYearlyStats, StatInfo } from '../types';
+import { TEAM_COLORS } from '../constants';
+import { CustomTooltip } from './CustomTooltip';
+import { useTranslations } from '../hooks/useTranslations';
+import { translateTeamName } from '../utils/i18n';
+
+interface TeamBarChartProps {
+    data: TeamYearlyStats[];
+    statConfig: StatInfo;
+    onBarClick: (team: string) => void;
+    selectedTeam: string | null;
+}
+
+const TeamBarChart: React.FC<TeamBarChartProps> = ({ data, statConfig, onBarClick, selectedTeam }) => {
+    const { language } = useTranslations();
+    const { key: dataKey } = statConfig;
+
+    const sortedData = [...data].sort((a, b) => {
+        const valA = a[dataKey] as number || 0;
+        const valB = b[dataKey] as number || 0;
+        return valB - valA;
+    });
+
+    return (
+        <ResponsiveContainer width="100%" height={400}>
+            <BarChart
+                data={sortedData}
+                margin={{ top: 5, right: 20, left: 0, bottom: 40 }}
+                barCategoryGap="20%"
+            >
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                <XAxis 
+                    dataKey="team" 
+                    angle={-45} 
+                    textAnchor="end"
+                    height={80} 
+                    tick={{ fill: '#94a3b8', fontSize: 12 }} 
+                    interval={0}
+                    tickFormatter={(tick) => translateTeamName(tick, language)}
+                />
+                <YAxis 
+                    tick={{ fill: '#94a3b8', fontSize: 12 }} 
+                    domain={['auto', 'auto']}
+                />
+                <Tooltip content={<CustomTooltip statConfig={statConfig} />} cursor={{ fill: 'rgba(14, 165, 233, 0.1)' }} />
+                <Bar 
+                    dataKey={dataKey} 
+                    name={statConfig.label} 
+                    // FIX: The onClick handler for the Bar component receives a data object that wraps the original data in a \`payload\` property. The handler is updated to access \`d.payload.team\` and the incorrect type annotation has been removed.
+                    onClick={(d) => onBarClick(d.payload.team)}
+                >
+                    {sortedData.map((entry) => (
+                         <Cell 
+                            key={\`cell-\${entry.team}\`} 
+                            fill={TEAM_COLORS[entry.team] || '#0ea5e9'}
+                            className={\`cursor-pointer transition-opacity duration-300 \${selectedTeam && selectedTeam !== entry.team ? 'opacity-40' : 'opacity-100'}\`}
+                         />
+                    ))}
+                </Bar>
+            </BarChart>
+        </ResponsiveContainer>
+    );
+};
+
+export default React.memo(TeamBarChart);
+`,
+  },
+  {
+    path: 'components/TeamHistoryLineChart.tsx',
+    content: `import React from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { TeamYearlyStats, StatInfo } from '../types';
+import { TEAM_COLORS } from '../constants';
+import { CustomTooltip } from './CustomTooltip';
+
+interface TeamHistoryLineChartProps {
+    data: TeamYearlyStats[];
+    statConfig: StatInfo;
+    team: string;
+}
+
+const TeamHistoryLineChart: React.FC<TeamHistoryLineChartProps> = ({ data, statConfig, team }) => {
+    const { key: dataKey } = statConfig;
+    const color = TEAM_COLORS[team] || '#0ea5e9';
+
+    const sortedData = [...data].sort((a, b) => a.year - b.year);
+
+    return (
+        <ResponsiveContainer width="100%" height={300}>
+            <LineChart
+                data={sortedData}
+                margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
+            >
+                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                <XAxis dataKey="year" tick={{ fill: '#94a3b8', fontSize: 12 }} />
+                <YAxis tick={{ fill: '#94a3b8', fontSize: 12 }} domain={['auto', 'auto']} />
+                <Tooltip content={<CustomTooltip statConfig={statConfig} />} cursor={{ stroke: color, strokeWidth: 1 }} />
+                <Legend wrapperStyle={{ color: '#e2e8f0' }} />
+                <Line
+                    type="monotone"
+                    dataKey={dataKey}
+                    name={statConfig.label}
+                    stroke={color}
+                    strokeWidth={3}
+                    dot={{ r: 4, fill: color }}
+                    activeDot={{ r: 8, stroke: '#f0f9ff', strokeWidth: 2 }}
+                />
+            </LineChart>
+        </ResponsiveContainer>
+    );
+};
+
+export default React.memo(TeamHistoryLineChart);
+`,
+  },
+  {
+    path: 'constants.ts',
+    content: `export const TEAM_COLORS: { [key: string]: string } = {
+    'Doosan Bears': '#131230',
+    'Hanwha Eagles': '#FF6600',
+    'Kia Tigers': '#EA0029',
+    'KT Wiz': '#000000',
+    'LG Twins': '#FFFFFF',
+    'Lotte Giants': '#002856',
+    'NC Dinos': '#005A9C',
+    'Samsung Lions': '#0072BC',
+    'SSG Landers': '#CE0E2D',
+    'Kiwoom Heroes': '#570514',
+    'SK Wyverns': '#EF7F1A',
+    'Nexen Heroes': '#822433',
+    'Woori Heroes': '#822433',
+    'Hyundai Unicorns': '#008080',
+    'Haitai Tigers': '#FF0000',
+    'Ssangbangwool Raiders': '#00472D',
+    'OB Bears': '#131230',
+    'Pacific Dolphins': '#000080',
+    'Binggre Eagles': '#FF6600',
+    'MBC Blue Dragons': '#00008B',
+    'Chungbo Pintos': '#C71585',
+    'Sammi Superstars': '#A52A2A',
+};
+`,
+  },
+  {
+    path: 'contexts/LanguageContext.tsx',
+    content: `import React, { createContext, useState, useContext, ReactNode } from 'react';
+
+export type Language = 'en' | 'ko';
+
+interface LanguageContextType {
+  language: Language;
+  setLanguage: (language: Language) => void;
+}
+
+const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
+
+export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [language, setLanguage] = useState<Language>('en');
+
+  return (
+    <LanguageContext.Provider value={{ language, setLanguage }}>
+      {children}
+    </LanguageContext.Provider>
+  );
+};
+
+export const useLanguage = (): LanguageContextType => {
+  const context = useContext(LanguageContext);
+  if (!context) {
+    throw new Error('useLanguage must be used within a LanguageProvider');
+  }
+  return context;
+};
+`,
+  },
+  {
+    path: 'hooks/useBaseballData.ts',
+    content: `import { useState, useEffect } from 'react';
+import { BattingStats, PitchingStats, TeamYearlyStats } from '../types';
+import { parseCSV } from '../utils/csvParser';
+
+interface BaseballData {
+    loading: boolean;
+    error: string | null;
+    data: TeamYearlyStats[];
+    years: number[];
+    teams: string[];
+}
+
+export function useBaseballData(): BaseballData {
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string | null>(null);
+    const [data, setData] = useState<TeamYearlyStats[]>([]);
+    const [years, setYears] = useState<number[]>([]);
+    const [teams, setTeams] = useState<string[]>([]);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                const [battingRes, pitchingRes] = await Promise.all([
+                    fetch('/batting_data.csv'),
+                    fetch('/pitching_data.csv')
+                ]);
+
+                if (!battingRes.ok || !pitchingRes.ok) {
+                    throw new Error('Failed to fetch data');
+                }
+
+                const [battingText, pitchingText] = await Promise.all([
+                    battingRes.text(),
+                    pitchingRes.text()
+                ]);
+
+                const battingData = parseCSV<BattingStats>(battingText);
+                const pitchingData = parseCSV<PitchingStats>(pitchingText);
+                
+                const mergedDataMap = new Map<string, Partial<TeamYearlyStats>>();
+
+                battingData.forEach(row => {
+                    const key = \`\${row.year}-\${row.team}\`;
+                    if (!mergedDataMap.has(key)) {
+                        mergedDataMap.set(key, { year: row.year, team: row.team });
+                    }
+                    const entry = mergedDataMap.get(key)!;
+                    entry.batting_average = row.batting_average;
+                    entry.homeruns = row.homeruns;
+                    entry.OPS = row.OPS;
+                    entry.runs_per_game_batting = row.runs_per_game;
+                    entry.stolen_bases = row.stolen_bases;
+                    entry.strikeouts_batting = row.strikeouts;
+                });
+                
+                pitchingData.forEach(row => {
+                    const key = \`\${row.year}-\${row.team}\`;
+                    if (!mergedDataMap.has(key)) {
+                        mergedDataMap.set(key, { year: row.year, team: row.team });
+                    }
+                    const entry = mergedDataMap.get(key)!;
+                    entry.ERA = row.ERA;
+                    entry.WHIP = row.WHIP;
+                    entry.strikeouts_pitching = row.strikeouts;
+                    entry.saves = row.saves;
+                    entry.wins = row.wins;
+                    entry.losses = row.losses;
+                    entry.win_loss_percentage = row.win_loss_percentage;
+                });
+                
+                const mergedData = Array.from(mergedDataMap.values()) as TeamYearlyStats[];
+                
+                const uniqueYears = [...new Set(mergedData.map(d => d.year))].sort((a, b) => b - a);
+                const uniqueTeams = [...new Set(mergedData.map(d => d.team))].sort();
+
+                setData(mergedData);
+                setYears(uniqueYears);
+                setTeams(uniqueTeams);
+
+            } catch (err) {
+                setError(err instanceof Error ? err.message : 'An unknown error occurred');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, []);
+
+    return { loading, error, data, years, teams };
+}
+`,
+  },
+  {
+    path: 'hooks/usePlayerData.ts',
+    content: `import { useState, useEffect } from 'react';
+import { Player } from '../types';
+import { parseCSV } from '../utils/csvParser';
+
+interface PlayerData {
+    loading: boolean;
+    error: string | null;
+    players: Player[];
+}
+
+interface PlayerWithKor extends Player {}
+
+interface PlayerEngOnly {
+    name_eng: string;
+    date_of_birth: string;
+    url: string;
+}
+
+export function usePlayerData(): PlayerData {
+    const [loading, setLoading] = useState<boolean>(true);
+    const [error, setError] = useState<string | null>(null);
+    const [players, setPlayers] = useState<Player[]>([]);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                const [resWithKor, resEngOnly] = await Promise.all([
+                    fetch('/players_with_kor.csv'),
+                    fetch('/players_eng_only.csv')
+                ]);
+
+                if (!resWithKor.ok || !resEngOnly.ok) {
+                    throw new Error('Failed to fetch player data');
+                }
+
+                const [textWithKor, textEngOnly] = await Promise.all([
+                    resWithKor.text(),
+                    resEngOnly.text()
+                ]);
+
+                const dataWithKor = parseCSV<PlayerWithKor>(textWithKor);
+                const dataEngOnly = parseCSV<PlayerEngOnly>(textEngOnly);
+                
+                const playerMap = new Map<string, Player>();
+
+                // Add players with Korean names first
+                dataWithKor.forEach(player => {
+                    if (player.name_eng && player.date_of_birth) {
+                        const key = \`\${player.name_eng.toLowerCase()}-\${player.date_of_birth}\`;
+                        if (!playerMap.has(key)) {
+                            playerMap.set(key, player);
+                        }
+                    }
+                });
+                
+                // Add players from the English-only file if they don't already exist
+                dataEngOnly.forEach(player => {
+                     if (player.name_eng && player.date_of_birth) {
+                        const key = \`\${player.name_eng.toLowerCase()}-\${player.date_of_birth}\`;
+                        if (!playerMap.has(key)) {
+                            playerMap.set(key, { ...player, name_kor: player.name_eng });
+                        }
+                    }
+                });
+
+                const mergedPlayers = Array.from(playerMap.values()).sort((a, b) => {
+                    return a.name_kor.localeCompare(b.name_kor, 'ko');
+                });
+                
+                setPlayers(mergedPlayers);
+
+            } catch (err) {
+                setError(err instanceof Error ? err.message : 'An unknown error occurred loading player data');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, []);
+
+    return { loading, error, players };
+}
+`,
+  },
+  {
+    path: 'hooks/useTranslations.ts',
+    content: `import { useLanguage } from '../contexts/LanguageContext';
+import en from '../locales/en';
+import ko from '../locales/ko';
+
+const translations = { en, ko };
+
+type TranslationKey = keyof typeof en;
+
+export const useTranslations = () => {
+  const { language } = useLanguage();
+
+  const t = (key: TranslationKey, replacements: { [key: string]: string | number } = {}): string => {
+    let translation = translations[language][key] || translations['en'][key];
+    
+    Object.keys(replacements).forEach(placeholder => {
+      const regex = new RegExp(\`{\${placeholder}}\`, 'g');
+      translation = translation.replace(regex, String(replacements[placeholder]));
+    });
+
+    return translation;
+  };
+
+  return { t, language };
+};
+`,
+  },
+  {
+    path: 'index.html',
+    content: `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KBO Stat Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/recharts/umd/Recharts.min.js"></script>
+  <script type="importmap">
+{
+  "imports": {
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "recharts/": "https://aistudiocdn.com/recharts@^3.3.0/",
+    "recharts": "https://aistudiocdn.com/recharts@^3.3.0",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.25.0"
+  }
+}
+</script>
+</head>
+  <body class="bg-slate-900">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>
+`,
+  },
+  {
+    path: 'index.tsx',
+    content: `import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import { LanguageProvider } from './contexts/LanguageContext';
+
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error("Could not find root element to mount to");
+}
+
+const root = ReactDOM.createRoot(rootElement);
+root.render(
+  <React.StrictMode>
+    <LanguageProvider>
+      <App />
+    </LanguageProvider>
+  </React.StrictMode>
+);
+`,
+  },
+  {
+    path: 'locales/en.ts',
+    content: `export default {
+    loading: 'Loading data...',
+    filters: 'Filters & Selections',
+    year: 'Year',
+    stat: 'Statistic',
+    batting: 'Batter',
+    pitching: 'Pitcher',
+    selectedTeamHistory: 'Viewing team history. Click below to return to the league view.',
+    clearSelection: 'Clear Selection',
+    landingTitle: 'KBO League Stats Explorer',
+    landingDescription: 'Dive into the rich history of the Korean Baseball Organization. Visualize team performance, compare stats across years, and uncover trends with interactive charts and data.',
+    exploreEnglish: 'Explore in English',
+    exploreKorean: '한국어로 탐색',
+    chartTitle: '{stat} by Team in {year}',
+    teamHistoryChartTitle: '{stat} History for {team}',
+    statDescription: 'Stat Description',
+
+    // Player Strings
+    teamView: 'Teams',
+    playerView: 'Players',
+    playerSearch: 'Player Search',
+    playerSearchPlaceholder: 'Search by name (EN/KR)...',
+    playerSearchResults: 'Search Results',
+    noPlayersFound: 'No players found.',
+    playerProfile: 'Player Profile',
+    dateOfBirth: 'Date of Birth',
+    viewOnStatiz: 'View Full Stats on Statiz',
+    playerSearchPrompt: 'Search for a player to view their profile.',
+    goHome: 'Home',
+    teamHistory: 'Team History',
+    loadingHistory: 'Loading team history...',
+    historyError: 'Could not load team history.',
+    noHistoryFound: 'No team history found.',
+
+    // Table
+    leagueStandings: 'League Standings',
+    rank: 'Rank',
+    team: 'Team',
+    wins: 'W',
+    losses: 'L',
+    winPercentage: 'Win Percentage',
+    pct: 'PCT',
+    gamesBehind: 'Games Behind',
+    gb: 'GB',
+    era: 'ERA',
+    battingAvg: 'AVG',
+    hr: 'HR',
+    ops: 'OPS',
+    noData: 'No data available for the selected year.',
+
+    // Stats
+    stat_homeruns: 'Homeruns',
+    stat_homeruns_desc: 'Total homeruns hit by the team.',
+    stat_batting_average: 'Batting Average (AVG)',
+    stat_batting_average_desc: 'Hits per at bat.',
+    stat_OPS: 'On-base + Slugging (OPS)',
+    stat_OPS_desc: 'Sum of on-base percentage and slugging percentage.',
+    stat_runs_per_game_batting: 'Runs per Game',
+    stat_runs_per_game_batting_desc: 'Average runs scored by the team per game.',
+    stat_stolen_bases: 'Stolen Bases',
+    stat_stolen_bases_desc: 'Total successful stolen bases.',
+    stat_strikeouts_batting: 'Strikeouts (Batting)',
+    stat_strikeouts_batting_desc: 'Total times team batters struck out.',
+    stat_ERA: 'Earned Run Average (ERA)',
+    stat_ERA_desc: 'Earned runs allowed per nine innings.',
+    stat_WHIP: 'Walks + Hits per Inning (WHIP)',
+    stat_WHIP_desc: 'Average number of walks and hits allowed per inning.',
+    stat_strikeouts_pitching: 'Strikeouts (Pitching)',
+    stat_strikeouts_pitching_desc: 'Total batters struck out by the team\\'s pitchers.',
+    stat_saves: 'Saves',
+    stat_saves_desc: 'Total saves recorded by the team\\'s pitchers.',
+    stat_wins: 'Wins',
+    stat_wins_desc: 'Total games won by the team.',
+    stat_win_loss_percentage: 'Win-Loss Percentage',
+    stat_win_loss_percentage_desc: 'The ratio of wins to total games played.',
+
+    // Code Viewer
+    viewSourceCode: 'View Source Code',
+    backToApp: 'Back to App',
+    appSourceCode: 'Application Source Code'
+};
+`,
+  },
+  {
+    path: 'locales/ko.ts',
+    content: `export default {
+    loading: '데이터를 불러오는 중...',
+    filters: '필터 및 선택',
+    year: '연도',
+    stat: '통계',
+    batting: '타자',
+    pitching: '투수',
+    selectedTeamHistory: '팀 기록을 보고 있습니다. 리그 전체 보기로 돌아가려면 아래를 클릭하세요.',
+    clearSelection: '선택 해제',
+    landingTitle: 'KBO 리그 스탯 탐색기',
+    landingDescription: '한국 프로야구의 풍부한 역사 속으로 빠져보세요. 대화형 차트와 데이터로 팀 성적을 시각화하고, 연도별 통계를 비교하며 트렌드를 발견하세요.',
+    exploreEnglish: 'Explore in English',
+    exploreKorean: '한국어로 탐색',
+    chartTitle: '{year}년 팀별 {stat}',
+    teamHistoryChartTitle: '{team} {stat} 변동 내역',
+    statDescription: '통계 설명',
+
+    // Player Strings
+    teamView: '팀',
+    playerView: '선수',
+    playerSearch: '선수 검색',
+    playerSearchPlaceholder: '이름으로 검색 (한/영)...',
+    playerSearchResults: '검색 결과',
+    noPlayersFound: '검색된 선수가 없습니다.',
+    playerProfile: '선수 프로필',
+    dateOfBirth: '생년월일',
+    viewOnStatiz: 'Statiz에서 전체 기록 보기',
+    playerSearchPrompt: '선수를 검색하여 프로필을 확인하세요.',
+    goHome: '홈으로',
+    teamHistory: '소속팀 기록',
+    loadingHistory: '팀 기록을 불러오는 중...',
+    historyError: '팀 기록을 불러올 수 없습니다.',
+    noHistoryFound: '팀 기록을 찾을 수 없습니다.',
+    
+    // Table
+    leagueStandings: '리그 순위',
+    rank: '순위',
+    team: '팀',
+    wins: '승',
+    losses: '패',
+    winPercentage: '승률',
+    pct: '승률',
+    gamesBehind: '게임차',
+    gb: '게임차',
+    era: '평균자책',
+    battingAvg: '타율',
+    hr: '홈런',
+    ops: 'OPS',
+    noData: '선택한 연도에 대한 데이터가 없습니다.',
+    
+    // Stats
+    stat_homeruns: '홈런',
+    stat_homeruns_desc: '팀이 기록한 총 홈런 수.',
+    stat_batting_average: '타율 (AVG)',
+    stat_batting_average_desc: '타수 당 안타 수.',
+    stat_OPS: '출루율+장타율 (OPS)',
+    stat_OPS_desc: '출루율과 장타율의 합.',
+    stat_runs_per_game_batting: '경기당 득점',
+    stat_runs_per_game_batting_desc: '팀의 경기당 평균 득점.',
+    stat_stolen_bases: '도루',
+    stat_stolen_bases_desc: '성공한 총 도루 수.',
+    stat_strikeouts_batting: '삼진 (타격)',
+    stat_strikeouts_batting_desc: '팀 타자들이 당한 총 삼진 수.',
+    stat_ERA: '평균자책점 (ERA)',
+    stat_ERA_desc: '9이닝당 허용한 자책점.',
+    stat_WHIP: '이닝당 출루 허용률 (WHIP)',
+    stat_WHIP_desc: '이닝당 평균 허용 안타 및 볼넷 수.',
+    stat_strikeouts_pitching: '탈삼진 (투구)',
+    stat_strikeouts_pitching_desc: '팀 투수들이 기록한 총 탈삼진 수.',
+    stat_saves: '세이브',
+    stat_saves_desc: '팀 투수들이 기록한 총 세이브 수.',
+    stat_wins: '승리',
+    stat_wins_desc: '팀이 승리한 총 경기 수.',
+    stat_win_loss_percentage: '승률',
+    stat_win_loss_percentage_desc: '총 경기 수 대비 승리 비율.',
+
+    // Code Viewer
+    viewSourceCode: '소스 코드 보기',
+    backToApp: '앱으로 돌아가기',
+    appSourceCode: '애플리케이션 소스 코드'
+};
+`,
+  },
+  {
+    path: 'metadata.json',
+    content: `{
+  "name": "KBO Stat Explorer",
+  "description": "An interactive web application for visualizing the batting and pitching records of Korean Professional Baseball (KBO) teams. Select years and stats to compare teams, track their performance over time, and view league standings.\\n\\n한국 프로야구(KBO) 팀의 타격 및 투구 기록을 시각화하는 대화형 웹 애플리케이션입니다. 연도와 스탯을 선택하여 팀을 비교하고, 시간 경과에 따른 성적을 추적하며, 리그 순위를 확인하세요.",
+  "requestFramePermissions": []
+}
+`,
+  },
+  {
+    path: 'types.ts',
+    content: `export interface BattingStats {
+    year: number;
+    team: string;
+    average_batter_age: number;
+    runs_per_game: number;
+    games: number;
+    plate_appearances: number;
+    at_bats: number;
+    runs: number;
+    hits: number;
+    doubles: number;
+    triples: number;
+    homeruns: number;
+    RBI: number;
+    stolen_bases: number;
+    caught_stealing: number;
+    bases_on_balls: number;
+    strikeouts: number;
+    batting_average: number;
+    OBP: number;
+    SLG: number;
+    OPS: number;
+    total_bases: number;
+    GDP: number;
+    HBP: number;
+    sacrifice_hits: number;
+    sacrifice_flies: number;
+    IBB: number;
+}
+
+export interface PitchingStats {
+    id: number;
+    year: number;
+    team: string;
+    average_age: number;
+    runs_per_game: number;
+    wins: number;
+    losses: number;
+    win_loss_percentage: number;
+    ERA: number;
+    run_average_9: number;
+    games: number;
+    games_started: number;
+    games_finished: number;
+    complete_game: number;
+    shutouts: number;
+    saves: number;
+    innings_pitched: number;
+    hits: number;
+    runs: number;
+    earned_runs: number;
+    home_runs: number;
+    walks: number;
+    intentional_walks: number;
+    strikeouts: number;
+    hit_batter: number;
+    balks: number;
+    wild_pitches: number;
+    batters_faced: number;
+    WHIP: number;
+    hits_9: number;
+    homeruns_9: number;
+    walks_9: number;
+    strikeouts_9: number;
+    strikeout_walk: number;
+}
+
+export interface Player {
+    name_kor: string;
+    name_eng: string;
+    date_of_birth: string;
+    url: string;
+}
+
+export interface TeamHistory {
+    team: string;
+    years: string;
+}
+
+export interface TeamYearlyStats {
+    year: number;
+    team: string;
+    // Batting
+    batting_average?: number;
+    homeruns?: number;
+    OPS?: number;
+    runs_per_game_batting?: number;
+    stolen_bases?: number;
+    strikeouts_batting?: number;
+    // Pitching
+    ERA?: number;
+    WHIP?: number;
+    strikeouts_pitching?: number;
+    saves?: number;
+    wins?: number;
+    losses?: number;
+    win_loss_percentage?: number;
+}
+
+export interface StatInfo {
+    key: keyof TeamYearlyStats;
+    label: string;
+    type: 'batting' | 'pitching';
+    description: string;
+    format?: (value: number) => string;
+}
+`,
+  },
+  {
+    path: 'utils/csvParser.ts',
+    content: `export function parseCSV<T,>(csvText: string): T[] {
+    const lines = csvText.trim().split('\\n');
+    const header = lines[0].split(',').map(h => h.trim());
+    const data: T[] = [];
+
+    for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',');
+        const entry: { [key: string]: any } = {};
+        for (let j = 0; j < header.length; j++) {
+            const key = header[j];
+            const value = values[j] ? values[j].trim() : '';
+            // Only convert to number if the value is purely numeric.
+            // This prevents '1999-01-27' from being parsed as 1999.
+            if (value !== '' && !isNaN(Number(value)) && Number.isFinite(Number(value))) {
+                entry[key] = Number(value);
+            } else {
+                entry[key] = value;
+            }
+        }
+        data.push(entry as T);
+    }
+    return data;
+}
+`,
+  },
+  {
+    path: 'utils/i18n.ts',
+    content: `import { StatInfo } from '../types';
+
+export const KOREAN_TEAM_NAMES: { [key: string]: string } = {
+    'Doosan Bears': '두산 베어스',
+    'Hanwha Eagles': '한화 이글스',
+    'Kia Tigers': 'KIA 타이거즈',
+    'KT Wiz': 'KT 위즈',
+    'LG Twins': 'LG 트윈스',
+    'Lotte Giants': '롯데 자이언츠',
+    'NC Dinos': 'NC 다이노스',
+    'Samsung Lions': '삼성 라이온즈',
+    'SSG Landers': 'SSG 랜더스',
+    'Kiwoom Heroes': '키움 히어로즈',
+    'SK Wyverns': 'SK 와이번스',
+    'Nexen Heroes': '넥센 히어로즈',
+    'Woori Heroes': '우리 히어로즈',
+    'Hyundai Unicorns': '현대 유니콘스',
+    'Haitai Tigers': '해태 타이거즈',
+};
+
+export const translateTeamName = (teamName: string, language: 'en' | 'ko'): string => {
+    if (language === 'ko' && KOREAN_TEAM_NAMES[teamName]) {
+        return KOREAN_TEAM_NAMES[teamName];
+    }
+    return teamName;
+};
+
+
+type TranslationFunction = (key: any, replacements?: { [key: string]: string | number }) => string;
+
+export const getStatsConfig = (t: TranslationFunction): StatInfo[] => [
+    { key: 'homeruns', label: t('stat_homeruns'), type: 'batting', description: t('stat_homeruns_desc') },
+    { key: 'batting_average', label: t('stat_batting_average'), type: 'batting', description: t('stat_batting_average_desc'), format: (v) => v.toFixed(3) },
+    { key: 'OPS', label: t('stat_OPS'), type: 'batting', description: t('stat_OPS_desc'), format: (v) => v.toFixed(3) },
+    { key: 'runs_per_game_batting', label: t('stat_runs_per_game_batting'), type: 'batting', description: t('stat_runs_per_game_batting_desc'), format: (v) => v.toFixed(2) },
+    { key: 'stolen_bases', label: t('stat_stolen_bases'), type: 'batting', description: t('stat_stolen_bases_desc') },
+    { key: 'strikeouts_batting', label: t('stat_strikeouts_batting'), type: 'batting', description: t('stat_strikeouts_batting_desc') },
+    { key: 'ERA', label: t('stat_ERA'), type: 'pitching', description: t('stat_ERA_desc'), format: (v) => v.toFixed(2) },
+    { key: 'WHIP', label: t('stat_WHIP'), type: 'pitching', description: t('stat_WHIP_desc'), format: (v) => v.toFixed(3) },
+    { key: 'strikeouts_pitching', label: t('stat_strikeouts_pitching'), type: 'pitching', description: t('stat_strikeouts_pitching_desc') },
+    { key: 'saves', label: t('stat_saves'), type: 'pitching', description: t('stat_saves_desc') },
+    { key: 'wins', label: t('stat_wins'), type: 'pitching', description: t('stat_wins_desc') },
+    { key: 'win_loss_percentage', label: t('stat_win_loss_percentage'), type: 'pitching', description: t('stat_win_loss_percentage_desc'), format: (v) => v.toFixed(3) },
+];
+`,
+  },
+  {
+    path: 'utils/teamHistory.ts',
+    content: `const TEAM_FRANCHISES: { [key: string]: string[] } = {
+    'SSG Landers': ['SSG Landers', 'SK Wyverns'],
+    'Kiwoom Heroes': ['Kiwoom Heroes', 'Nexen Heroes', 'Woori Heroes', 'Hyundai Unicorns'],
+    'Kia Tigers': ['Kia Tigers', 'Haitai Tigers'],
+};
+
+export function getFranchiseTeamNames(teamName: string | null): string[] {
+    if (!teamName) return [];
+
+    // Find which franchise list the team belongs to
+    for (const franchiseTeams of Object.values(TEAM_FRANCHISES)) {
+        if (franchiseTeams.includes(teamName)) {
+            return franchiseTeams;
+        }
+    }
+    
+    // If not in any franchise list, return the team name itself
+    return [teamName];
+}
+`,
+  },
+];
+
+// Add self content
+ALL_FILES_CONTENT.push({ path: 'components/CodeViewer.tsx', content: SELF_CONTENT });
+
+// Sort alphabetically by path
+ALL_FILES_CONTENT.sort((a, b) => a.path.localeCompare(b.path));
+
+const CodeViewer: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+    const { t } = useTranslations();
+    
+    return (
+        <div className="p-6 lg:p-8 bg-slate-900 text-white font-mono h-full overflow-y-auto">
+            <div className="flex justify-between items-center mb-6 sticky top-0 bg-slate-900/80 backdrop-blur-sm py-4 z-10">
+                <h1 className="text-2xl font-bold text-sky-400">{t('appSourceCode')}</h1>
+                <button
+                    onClick={onBack}
+                    className="bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2 px-4 rounded-md transition-colors duration-300"
+                >
+                    {t('backToApp')}
+                </button>
+            </div>
+            <div className="space-y-8">
+                {ALL_FILES_CONTENT.map(({ path, content }) => (
+                    <div key={path} className="bg-slate-800 rounded-lg shadow-lg border border-slate-700 overflow-hidden">
+                        <h2 className="text-lg font-semibold text-slate-300 bg-slate-700/50 px-4 py-2 border-b border-slate-700 break-all">
+                            --- START OF FILE <span className="text-sky-400">{path}</span> ---
+                        </h2>
+                        <pre className="p-4 text-sm overflow-x-auto"><code>{content.trim()}</code></pre>
+                        <h2 className="text-lg font-semibold text-slate-300 bg-slate-700/50 px-4 py-2 border-t border-slate-700 break-all">
+                            --- END OF FILE <span className="text-sky-400">{path}</span> ---
+                        </h2>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+export default CodeViewer;

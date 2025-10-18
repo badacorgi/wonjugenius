@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>포켓몬 상세 정보 검색기 (데이터 포함)</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 'Inter' 폰트를 기본으로 사용합니다 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f7;
+        }
+        /* 메인 컨테이너 설정 */
+        .container-content {
+            max-width: 800px;
+            margin: auto;
+        }
+        /* 능력치 카드 색상 정의 */
+        .bg-orange-100 { background-color: #ffe8cc; } .text-orange-800 { color: #8e5400; }
+        .bg-teal-100 { background-color: #ccfcf9; } .text-teal-800 { color: #00796b; }
+        .bg-pink-100 { background-color: #fcdde1; } .text-pink-800 { color: #c2185b; }
+        .bg-cyan-100 { background-color: #cffafe; } .text-cyan-800 { color: #0891b2; }
+        .bg-lime-100 { background-color: #f0fdf4; } .text-lime-800 { color: #4d7c0f; }
+        /* 검색 결과 카드 애니메이션 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-out;
+        }
+    </style>
+    <script>
+        // CSV 파일의 전체 내용을 JavaScript 변수에 직접 삽입합니다.
+        const POKEMON_CSV_DATA = `번호,이름,타입1,타입2,총 능력치,체력,공격,방어,특수공격,특수방어,스피드,세대,전설
+1,이상해씨,풀,독,318,45,49,49,65,65,45,1,False
+2,이상해풀,풀,독,405,60,62,63,80,80,60,1,False
+3,이상해꽃,풀,독,525,80,82,83,100,100,80,1,False
+3,메가 이상해꽃,풀,독,625,80,100,123,122,120,80,1,False
+4,파이리,불,,309,39,52,43,60,50,65,1,False
+5,리자드,불,,405,58,64,58,80,65,80,1,False
+6,리자몽,불,비행,534,78,84,78,109,85,100,1,False
+6,메가 리자몽 X,불,드래곤,634,78,130,111,130,85,100,1,False
+6,메가 리자몽 Y,불,비행,634,78,104,78,159,120,100,1,False
+7,꼬부기,물,,314,44,48,65,50,64,43,1,False
+8,어니부기,물,,405,59,63,80,65,80,58,1,False
+9,거북왕,물,,530,79,83,100,85,105,78,1,False
+9,메가 거북왕,물,,630,79,103,120,135,115,78,1,False
+10,캐터피,벌레,,195,45,30,35,20,20,45,1,False
+11,단데기,벌레,,205,50,20,55,25,25,30,1,False
+12,버터플,벌레,비행,395,60,45,50,90,80,70,1,False
+13,뿔충이,벌레,독,195,40,35,30,20,20,50,1,False
+14,딱충이,벌레,독,205,45,25,50,25,25,35,1,False
+15,독침붕,벌레,독,395,65,90,40,45,80,75,1,False
+15,메가 독침붕,벌레,독,495,65,150,40,15,80,145,1,False
+16,구구,노말,비행,251,40,45,40,35,35,56,1,False
+17,피죤,노말,비행,349,55,60,50,50,50,71,1,False
+18,피죤투,노말,비행,479,83,80,75,70,70,101,1,False
+18,메가 피죤투,노말,비행,579,83,80,80,135,80,121,1,False
+19,꼬렛,노말,,253,55,56,35,25,35,72,1,False
+19,알로라 꼬렛,악,노말,253,45,69,40,25,50,70,7,False
+20,레트라,노말,,413,75,81,60,50,70,97,1,False
+20,알로라 레트라,악,노말,413,75,71,70,40,80,77,7,False
+21,깨비참,노말,비행,262,40,60,30,31,31,70,1,False
+22,깨비드릴조,노말,비행,442,65,90,65,61,61,100,1,False
+23,아보,독,,288,35,60,44,40,54,55,1,False
+24,아보크,독,,448,60,95,69,65,79,80,1,False
+25,피카츄,전기,,320,35,55,40,50,50,90,1,False
+26,라이츄,전기,,485,60,90,55,90,80,110,1,False
+26,알로라 라이츄,전기,페어리,485,60,85,50,95,85,110,7,False
+27,모래두지,땅,,300,50,75,85,20,30,40,1,False
+27,알로라 모래두지,얼음,강철,300,50,75,90,10,35,40,7,False
+28,고지,땅,,450,75,100,110,45,55,65,1,False
+28,알로라 고지,얼음,강철,450,75,100,120,25,65,65,7,False
+29,니드런♀,독,,275,55,47,52,40,40,41,1,False
+30,니드리나,독,,365,70,62,67,55,55,56,1,False
+31,니드퀸,독,땅,505,90,92,87,75,85,76,1,False
+32,니드런♂,독,,273,46,57,40,40,40,50,1,False
+33,니드리노,독,,365,61,72,57,55,55,65,1,False
+34,니드킹,독,땅,505,81,102,77,85,75,85,1,False
+35,삐삐,페어리,,323,70,45,48,60,65,35,1,False
+36,픽시,페어리,,483,95,70,73,95,90,60,1,False
+37,식스테일,불,,299,38,41,40,50,65,65,1,False
+37,알로라 식스테일,얼음,,299,38,41,40,50,65,65,7,False
+38,나인테일,불,,505,73,76,75,81,100,100,1,False
+38,알로라 나인테일,얼음,페어리,505,73,67,75,81,100,109,7,False
+39,푸린,노말,페어리,295,115,45,20,45,25,20,1,False
+40,푸크린,노말,페어리,435,140,70,45,85,50,45,1,False
+41,주뱃,독,비행,245,40,45,35,30,40,55,1,False
+42,골뱃,독,비행,420,75,80,70,65,75,90,1,False
+43,뚜벅쵸,풀,독,320,45,50,55,75,65,30,1,False
+44,냄새꼬,풀,독,395,60,65,70,85,75,40,1,False
+45,라플레시아,풀,독,490,75,80,85,110,90,50,1,False
+46,파라스,벌레,풀,285,35,70,55,45,55,25,1,False
+47,파라섹트,벌레,풀,405,60,95,80,60,80,30,1,False
+48,콘팡,벌레,독,305,60,55,50,40,55,45,1,False
+49,도나리,벌레,독,450,70,65,60,90,75,90,1,False
+50,디그다,땅,,265,10,55,25,35,45,95,1,False
+50,알로라 디그다,땅,강철,265,10,55,30,35,45,90,7,False
+51,닥트리오,땅,,405,35,80,50,50,70,120,1,False
+51,알로라 닥트리오,땅,강철,405,35,80,60,50,70,110,7,False
+52,나옹,노말,,290,40,45,35,40,40,90,1,False
+52,알로라 나옹,악,,290,40,35,35,50,40,90,7,False
+53,페르시온,노말,,440,65,70,60,65,65,115,1,False
+53,알로라 페르시온,악,,440,65,60,60,75,65,115,7,False
+54,고라파덕,물,,320,50,52,48,65,50,55,1,False
+55,골덕,물,,500,80,82,78,95,80,85,1,False
+56,망키,격투,,305,40,80,35,35,45,70,1,False
+57,성원숭,격투,,455,65,105,60,60,70,95,1,False
+58,가디,불,,355,55,70,45,70,50,60,1,False
+59,윈디,불,,555,90,110,80,100,80,95,1,False
+60,발챙이,물,,300,40,50,40,40,40,90,1,False
+61,수륙챙이,물,,385,65,65,65,50,50,90,1,False
+62,강챙이,물,격투,500,90,85,95,70,90,70,1,False
+63,캐이시,에스퍼,,310,25,20,15,105,55,90,1,False
+64,윤겔라,에스퍼,,400,40,35,30,120,70,105,1,False
+65,후딘,에스퍼,,500,55,50,45,135,95,120,1,False
+65,메가 후딘,에스퍼,,600,55,50,65,175,95,150,1,False
+66,알통몬,격투,,305,70,80,50,35,35,35,1,False
+67,근육몬,격투,,405,80,100,70,50,60,45,1,False
+68,괴력몬,격투,,505,90,130,80,65,85,55,1,False
+69,모다피,풀,독,300,50,75,35,70,30,40,1,False
+70,우츠동,풀,독,390,65,90,50,85,45,55,1,False
+71,우츠보트,풀,독,490,80,105,65,100,70,70,1,False
+72,왕눈해,물,독,335,40,40,35,50,100,70,1,False
+73,독파리,물,독,495,80,70,65,80,120,100,1,False
+74,꼬마돌,바위,땅,300,40,80,100,30,30,20,1,False
+74,알로라 꼬마돌,바위,전기,300,40,80,100,30,30,20,7,False
+75,데구리,바위,땅,390,55,95,115,45,45,35,1,False
+75,알로라 데구리,바위,전기,390,55,95,115,45,45,35,7,False
+76,딱구리,바위,땅,490,80,110,130,55,65,45,1,False
+76,알로라 딱구리,바위,전기,490,80,120,130,55,65,45,7,False
+77,포니타,불,,410,50,85,55,65,65,90,1,False
+78,날쌩마,불,,500,65,100,70,80,80,105,1,False
+79,야돈,물,에스퍼,390,90,65,65,40,40,15,1,False
+80,야도란,물,에스퍼,490,95,75,110,100,80,30,1,False
+80,메가 야도란,물,에스퍼,590,95,75,180,130,80,30,1,False
+81,코일,전기,강철,325,25,35,70,95,55,45,1,False
+82,레어코일,전기,강철,465,50,60,95,120,70,70,1,False
+83,파오리,노말,비행,370,52,90,55,58,62,60,1,False
+84,두두,노말,비행,310,35,85,45,35,35,75,1,False
+85,두트리오,노말,비행,460,60,110,70,60,60,100,1,False
+86,쥬쥬,물,얼음,325,65,45,55,45,70,45,1,False
+87,쥬레곤,물,얼음,475,90,70,80,70,95,70,1,False
+88,질퍽이,독,,325,80,80,50,40,50,25,1,False
+88,알로라 질퍽이,독,악,325,80,80,50,40,50,25,7,False
+89,질뻐기,독,,500,105,105,75,65,100,50,1,False
+89,알로라 질뻐기,독,악,500,105,105,75,65,100,50,7,False
+90,셀러,물,,325,30,65,100,45,25,40,1,False
+91,파르셀,물,얼음,525,50,95,180,85,45,70,1,False
+92,고오스,고스트,독,310,30,35,30,100,35,80,1,False
+93,고우스트,고스트,독,405,45,50,45,115,55,95,1,False
+94,팬텀,고스트,독,500,60,65,60,130,75,110,1,False
+94,메가 팬텀,고스트,독,600,60,65,80,170,95,130,1,False
+95,롱스톤,바위,땅,385,35,45,160,30,45,70,1,False
+96,슬리프,에스퍼,,348,60,48,45,43,90,42,1,False
+97,슬리퍼,에스퍼,,483,85,73,70,73,115,67,1,False
+98,크랩,물,,325,30,105,90,25,25,50,1,False
+99,킹크랩,물,,475,55,130,115,50,50,75,1,False
+100,붐볼,전기,,385,40,30,50,80,55,100,1,False
+101,붐볼,전기,,480,60,50,70,80,80,150,1,False
+102,아라리,풀,에스퍼,325,60,40,80,60,45,40,1,False
+103,나시,풀,에스퍼,530,95,95,85,125,65,55,1,False
+103,알로라 나시,풀,드래곤,530,95,105,85,125,75,45,7,False
+104,탕구리,땅,,300,50,50,95,40,50,35,1,False
+105,텅구리,땅,,430,60,80,110,50,80,45,1,False
+105,알로라 텅구리,불,고스트,430,60,80,110,50,80,45,7,False
+106,시라소몬,격투,,455,50,120,53,35,110,87,1,False
+107,홍수몬,격투,,455,50,105,79,35,110,76,1,False
+108,내루미,노말,,385,90,55,75,60,75,30,1,False
+109,또가스,독,,340,40,65,95,60,45,35,1,False
+110,또도가스,독,,490,65,90,120,85,70,60,1,False
+111,뿔카노,땅,바위,340,80,85,95,30,30,25,1,False
+112,코뿌리,땅,바위,480,105,130,120,45,45,40,1,False
+113,럭키,노말,,450,250,5,5,35,105,50,1,False
+114,덩쿠리,풀,,455,65,55,115,100,40,60,1,False
+115,캥카,노말,,490,105,95,80,40,80,90,1,False
+115,메가 캥카,노말,,590,105,125,100,60,100,100,1,False
+116,호스,물,,300,30,40,70,70,25,60,1,False
+117,시드라,물,,420,55,65,95,95,45,85,1,False
+118,콘치,물,,320,45,67,60,35,50,63,1,False
+119,왕콘치,물,,450,80,92,65,65,80,68,1,False
+120,별가사리,물,,340,30,45,55,70,55,85,1,False
+121,아쿠스타,물,에스퍼,520,60,75,85,100,85,115,1,False
+122,마임맨,에스퍼,페어리,460,40,45,65,100,120,90,1,False
+123,스라크,벌레,비행,500,70,110,80,55,80,105,1,False
+124,루주라,얼음,에스퍼,455,65,50,35,115,95,85,1,False
+125,에레브,전기,,490,65,83,57,95,85,105,1,False
+126,마그마,불,,495,65,95,57,100,85,93,1,False
+127,쁘사이저,벌레,,500,65,125,100,55,70,85,1,False
+127,메가 쁘사이저,벌레,비행,600,65,150,120,65,90,100,1,False
+128,켄타로스,노말,,490,75,100,95,40,70,110,1,False
+129,잉어킹,물,,200,20,10,55,15,20,80,1,False
+130,갸라도스,물,비행,540,95,125,79,60,100,81,1,False
+130,메가 갸라도스,물,악,640,95,155,109,70,130,81,1,False
+131,라프라스,물,얼음,535,130,85,80,85,95,60,1,False
+132,메타몽,노말,,280,48,48,48,48,48,48,1,False
+133,이브이,노말,,325,55,55,50,45,65,55,1,False
+134,샤미드,물,,525,130,65,60,110,95,65,1,False
+135,쥬피썬더,전기,,525,65,65,60,110,95,130,1,False
+136,부스터,불,,525,65,130,60,95,110,65,1,False
+137,폴리곤,노말,,395,65,60,70,85,75,40,1,False
+138,암나이트,바위,물,355,35,40,100,90,55,35,1,False
+139,암스타,바위,물,495,70,60,125,115,70,55,1,False
+140,투구,바위,물,355,30,80,90,55,45,55,1,False
+141,투구푸스,바위,물,495,60,115,105,65,70,80,1,False
+142,프테라,바위,비행,515,80,105,65,60,75,130,1,False
+142,메가 프테라,바위,비행,615,80,135,85,70,95,150,1,False
+143,잠만보,노말,,540,160,110,65,65,110,30,1,False
+144,프리져,얼음,비행,580,90,85,100,95,125,85,1,True
+145,썬더,전기,비행,580,90,90,85,125,90,100,1,True
+146,파이어,불,비행,580,90,100,90,125,85,90,1,True
+147,미뇽,드래곤,,300,41,64,45,50,50,50,1,False
+148,신뇽,드래곤,,420,61,84,65,70,70,70,1,False
+149,망나뇽,드래곤,비행,600,91,134,95,100,100,80,1,False
+150,뮤츠,에스퍼,,680,106,110,90,154,90,130,1,True
+150,메가 뮤츠 X,에스퍼,격투,780,106,190,100,154,100,130,1,True
+150,메가 뮤츠 Y,에스퍼,,780,106,150,70,194,120,140,1,True
+151,뮤,에스퍼,,600,100,100,100,100,100,100,1,False
+699,아마루르가,바위,얼음,521,123,77,72,99,92,58,6,False
+700,님피아,페어리,,525,95,65,65,110,130,60,6,False
+701,루차불,격투,비행,500,78,92,75,74,63,118,6,False
+702,데덴네,전기,페어리,431,67,58,57,81,67,101,6,False
+703,멜리시,바위,페어리,500,50,50,150,50,150,50,6,False
+704,미끄메라,드래곤,,300,45,50,35,55,75,40,6,False
+705,미끄네일,드래곤,,452,68,75,53,83,113,60,6,False
+706,미끄래곤,드래곤,,600,90,100,70,110,150,80,6,False
+707,클레피,강철,페어리,470,57,80,91,80,60,75,6,False`;
+
+        let allPokemonData = {}; // 모든 포켓몬의 상세 정보를 저장할 객체 (검색용)
+
+        /**
+         * CSV 데이터를 파싱하고 포켓몬 상세 정보를 준비합니다.
+         * @param {string} csvText - 로드된 CSV 파일의 텍스트 내용
+         */
+        function parseAndVisualize(csvText) {
+            const lines = csvText.trim().split('\n');
+            if (lines.length < 2) {
+                console.error("CSV 파일에 데이터가 부족합니다.");
+                document.getElementById('result-area').innerHTML = '<p class="text-red-600">CSV 데이터 파싱 실패: 데이터가 부족합니다.</p>';
+                return;
+            }
+
+            // 헤더 추출 및 인덱스 맵 생성
+            const headers = lines[0].split(',').map(h => h.trim());
+            const indices = headers.reduce((acc, header, index) => {
+                acc[header] = index;
+                return acc;
+            }, {});
+
+            const nameIndex = indices['이름'];
+            
+            if (nameIndex === undefined) {
+                console.error("CSV 헤더에서 '이름' 컬럼을 찾을 수 없습니다.");
+                document.getElementById('result-area').innerHTML = '<p class="text-red-600">필수 컬럼(이름)을 CSV에서 찾을 수 없습니다.</p>';
+                return;
+            }
+
+            allPokemonData = {}; // 검색용 데이터 초기화
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',');
+                if (values.length > nameIndex) {
+                    const name = values[nameIndex].trim();
+                    
+                    if (name) {
+                        // 검색용 전체 데이터 저장
+                        const data = {};
+                        headers.forEach((header, index) => {
+                            data[header] = values[index].trim();
+                        });
+                        allPokemonData[name] = data;
+                    }
+                }
+            }
+        }
+
+        /**
+         * 포켓몬 이름을 검색하고 결과를 표시합니다.
+         */
+        function searchPokemon() {
+            const searchInput = document.getElementById('pokemon-search-input');
+            const searchTerm = searchInput.value.trim();
+            const resultArea = document.getElementById('result-area');
+            resultArea.innerHTML = ''; // 이전 결과 지우기
+
+            if (!searchTerm) {
+                resultArea.innerHTML = '<p class="text-gray-500 mt-4 p-4 bg-yellow-50 rounded-lg shadow-sm">검색할 포켓몬의 이름을 입력해주세요.</p>';
+                return;
+            }
+
+            // 정확한 이름으로 검색
+            const foundPokemon = allPokemonData[searchTerm];
+
+            if (foundPokemon) {
+                // 정확히 일치하는 경우 상세 카드 렌더링
+                renderPokemonDetails(foundPokemon, resultArea);
+            } else {
+                // 일부 일치하는 이름 검색
+                const lowerSearchTerm = searchTerm.toLowerCase();
+                const partialMatches = Object.values(allPokemonData).filter(p => 
+                    p['이름'].toLowerCase().includes(lowerSearchTerm)
+                ).slice(0, 5); // 최대 5개까지 표시
+
+                if (partialMatches.length > 0) {
+                    let matchesHtml = `
+                        <p class="text-lg font-bold text-gray-800 mt-6 mb-3 border-b pb-1">"${searchTerm}"에 대한 검색 결과 (일부 일치)</p>
+                        <div class="flex flex-wrap gap-2 mb-4">
+                    `;
+                    partialMatches.forEach(p => {
+                        // 일치하는 이름을 클릭하면 검색창에 넣고 다시 검색
+                        matchesHtml += `
+                            <span class="bg-blue-100 text-blue-800 text-sm font-medium px-3 py-1 rounded-full cursor-pointer hover:bg-blue-500 hover:text-white transition-colors duration-200 shadow-sm"
+                                onclick="document.getElementById('pokemon-search-input').value='${p['이름']}'; searchPokemon();">
+                                ${p['이름']}
+                            </span>
+                        `;
+                    });
+                    matchesHtml += `</div>`;
+                    resultArea.innerHTML = matchesHtml;
+                } else {
+                    resultArea.innerHTML = `<p class="text-red-600 mt-4 p-4 bg-red-50 rounded-lg shadow-sm">"${searchTerm}"과(와) 일치하는 포켓몬을 찾을 수 없습니다. 이름이 정확한지 확인해주세요.</p>`;
+                }
+            }
+        }
+        
+        /**
+         * 포켓몬의 상세 정보를 카드 형태로 렌더링합니다.
+         * @param {Object} pokemon - 포켓몬의 모든 능력치 데이터
+         * @param {HTMLElement} targetElement - 결과가 표시될 HTML 요소
+         */
+        function renderPokemonDetails(pokemon, targetElement) {
+            const stats = [
+                { label: '번호', key: '번호', color: 'gray' },
+                { label: '타입 1', key: '타입1', color: 'indigo' },
+                { label: '타입 2', key: '타입2', color: 'purple' },
+                { label: '총 능력치', key: '총 능력치', color: 'green' },
+                { label: '체력 (HP)', key: '체력', color: 'red' },
+                { label: '공격', key: '공격', color: 'orange' },
+                { label: '방어', key: '방어', color: 'blue' },
+                { label: '특수 공격', key: '특수공격', color: 'yellow' },
+                { label: '특수 방어', key: '특수방어', color: 'teal' },
+                { label: '스피드', key: '스피드', color: 'pink' },
+                { label: '세대', key: '세대', color: 'cyan' },
+                { label: '전설', key: '전설', color: 'lime' },
+            ];
+
+            let detailHtml = `
+                <div class="bg-white shadow-2xl rounded-xl p-6 mt-8 border-4 border-blue-500 animate-fadeIn">
+                    <h2 class="text-4xl font-extrabold text-gray-900 mb-6 text-center">${pokemon['이름']} 상세 정보</h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            `;
+
+            stats.forEach(stat => {
+                const value = pokemon[stat.key] || 'N/A';
+                // Tailwind color mapping (스타일 태그에 일부 사용자 정의 색상 추가됨)
+                const colorClasses = {
+                    gray: 'bg-gray-100 text-gray-800',
+                    indigo: 'bg-indigo-100 text-indigo-800',
+                    purple: 'bg-purple-100 text-purple-800',
+                    green: 'bg-green-100 text-green-800',
+                    red: 'bg-red-100 text-red-800',
+                    orange: 'bg-orange-100 text-orange-800',
+                    blue: 'bg-blue-100 text-blue-800',
+                    yellow: 'bg-yellow-100 text-yellow-800',
+                    teal: 'bg-teal-100 text-teal-800',
+                    pink: 'bg-pink-100 text-pink-800',
+                    cyan: 'bg-cyan-100 text-cyan-800',
+                    lime: 'bg-lime-100 text-lime-800',
+                }[stat.color] || 'bg-gray-100 text-gray-800';
+
+                detailHtml += `
+                    <div class="p-4 ${colorClasses} rounded-lg shadow-md flex flex-col items-center text-center transition-transform hover:scale-105">
+                        <p class="text-sm font-semibold">${stat.label}</p>
+                        <p class="text-xl font-extrabold mt-1">${value}</p>
+                    </div>
+                `;
+            });
+
+            detailHtml += `
+                    </div>
+                </div>
+            `;
+
+            targetElement.innerHTML = detailHtml;
+        }
+
+        /**
+         * 데이터를 로드하고 파싱을 시작합니다. (이제 CSV 변수 사용)
+         */
+        function loadData() {
+            if (POKEMON_CSV_DATA) {
+                parseAndVisualize(POKEMON_CSV_DATA);
+                document.getElementById('search-status').textContent = '데이터 로드 완료! 포켓몬 이름을 검색해보세요.';
+                document.getElementById('search-status').classList.remove('text-red-500', 'text-gray-500');
+                document.getElementById('search-status').classList.add('text-green-600', 'font-bold');
+            } else {
+                document.getElementById('search-status').textContent = '데이터 로드 실패! 내장된 CSV 데이터가 비어 있습니다.';
+                document.getElementById('search-status').classList.add('text-red-500');
+            }
+        }
+
+        // 페이지 로드 후 데이터 로드 시작
+        window.onload = loadData;
+    </script>
+</head>
+<body class="p-4 md:p-8">
+    
+    <div class="container-content bg-white shadow-xl rounded-xl p-6 md:p-10">
+
+        <!-- 포켓몬 검색 섹션 -->
+        <div id="search-section" class="pb-6">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 mb-4 text-center">
+                🔍 포켓몬 상세 정보 검색기
+            </h1>
+            <p class="text-gray-600 mb-6 text-center text-sm md:text-base">
+                HTML 파일에 내장된 CSV 데이터에서 포켓몬의 모든 능력치와 정보를 검색합니다.
+            </p>
+            <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3">
+                <input 
+                    type="text" 
+                    id="pokemon-search-input" 
+                    placeholder="검색할 포켓몬 이름 (예: 리자몽, 피카츄)" 
+                    class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 text-lg shadow-inner"
+                    onkeydown="if(event.key === 'Enter') searchPokemon();"
+                >
+                <button 
+                    onclick="searchPokemon()"
+                    class="px-6 py-3 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700 transition-colors duration-200 shadow-lg transform hover:scale-[1.02]"
+                >
+                    검색하기
+                </button>
+            </div>
+            <p id="search-status" class="text-sm text-gray-500 mt-2 text-center">데이터 로드 중...</p>
+
+            <!-- 검색 결과가 표시될 영역 -->
+            <div id="result-area">
+                <!-- 여기에 포켓몬 상세 정보 카드가 표시됩니다. -->
+            </div>
+        </div>
+
+    </div>
+
+</body>
+</html>

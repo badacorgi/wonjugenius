@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-POP 연도별 Top 10 랭킹 차트</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js 로드 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'kpop-pink': '#FF4D88',
+                        'kpop-blue': '#4D9DFF',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 차트 캔버스 높이 설정 */
+        #rankingChart {
+            /* 수평 그래프에 적합하도록 유연하게 설정 */
+            max-height: 500px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8 font-sans">
+    <div class="max-w-4xl mx-auto bg-white shadow-xl rounded-2xl p-6 sm:p-10">
+        <header class="mb-8 border-b pb-4">
+            <h1 class="3xl sm:text-4xl font-extrabold text-kpop-pink text-center">
+                ✨ K-POP 연도별 TOP 10 차트
+            </h1>
+            <p class="text-center text-gray-500 mt-2">
+                연도를 선택하고 버튼을 눌러 해당 연도의 인기 곡 순위를 확인하세요.
+            </p>
+        </header>
+
+        <!-- 연도 선택 드롭다운 및 버튼 -->
+        <div class="mb-8 flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
+            <label for="year-select" class="text-lg font-semibold text-gray-700 whitespace-nowrap">
+                연도 선택:
+            </label>
+            <select id="year-select" class="p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-kpop-blue focus:border-kpop-blue transition duration-150 ease-in-out bg-white text-gray-800 text-base w-full sm:w-auto">
+                <!-- 옵션은 JavaScript로 채워집니다 -->
+            </select>
+            <!-- 차트 생성 버튼 추가 -->
+            <button onclick="handleYearChange()" class="w-full sm:w-auto px-6 py-3 bg-kpop-pink text-white font-bold rounded-xl shadow-lg hover:bg-pink-600 transition duration-150 ease-in-out transform hover:scale-[1.02]">
+                차트 생성
+            </button>
+        </div>
+
+        <!-- 차트 영역 -->
+        <div id="chart-container" class="bg-white p-4 border border-gray-200 rounded-xl shadow-inner transition duration-300">
+            <h2 id="chart-title" class="text-xl font-bold mb-4 text-gray-700 text-center"></h2>
+            <div class="relative">
+                <canvas id="rankingChart"></canvas>
+            </div>
+            <div id="no-data-message" class="text-center text-gray-500 py-12 hidden">
+                선택된 연도의 Top 10 데이터가 없습니다. 다른 연도를 선택해주세요.
+            </div>
+        </div>
+
+        <!-- 데이터 출처 및 정보 -->
+        <footer class="mt-8 pt-4 border-t text-sm text-gray-400 text-center">
+            <p>데이터 출처: kpop_rankings.csv (업로드된 파일 기반으로 연도별 Top 10 임의 추가됨)</p>
+            <p>그래프 생성: Chart.js | 스타일링: Tailwind CSS</p>
+        </footer>
+    </div>
+
+    <script>
+        // 사용자가 요청한 모든 연도의 Top 10 데이터를 포함하는 CSV 데이터
+        const csvData = `year,time,rank,song_title,artist,album
+2010,1,1,우리 사랑하게 됐어요.,\"가인, 조권\",우리 사랑하게 됐어요
+2010,1,2,처음처럼 그때처럼 (Feat. 강민경),이승기,Shadow (Repackage)
+2010,1,3,그대라서,거미,크리스마스에 눈이 올까요? OST
+2010,1,4,Bo Peep Bo Peep,티아라 (T-ara),Absolute First Album
+2010,1,5,술 한잔 해요,지아 (Zia),Atelier
+2010,1,6,너 때문에,애프터스쿨 (After School),너 때문에
+2010,1,7,오늘 헤어졌어요,윤하,3rd Album Part B - Growing Season
+2010,1,8,Love Story,쥬얼리 (Jewelry),End And.. (Repackage)
+2010,1,9,넌 나를 왜 (Feat. 정엽),길미,The 2nd Purple Dream Sound
+2010,1,10,처음처럼,티아라 (T-ara),Absolute First Album
+2011,1,1,좋은 날,아이유 (IU),Real
+2011,1,2,The Boys,소녀시대 (SNSD),The Boys
+2011,1,3,내가 제일 잘 나가,2NE1,2NE1 2nd Mini Album
+2011,1,4,Roly-Poly,티아라 (T-ara),Roly-Poly
+2011,1,5,Hello,허각,Hello
+2011,1,6,Fiction,비스트 (BEAST),Fiction and Fact
+2011,1,7,서쪽 하늘,울랄라세션 (Ulala Session),슈퍼스타K 3
+2011,1,8,안녕이라고 말하지마,다비치 (Davichi),Love Delight
+2011,1,9,Lonely,2NE1,2NE1 2nd Mini Album
+2011,1,10,피노키오 (Danger),에프엑스 (f(x)),Pinocchio
+2012,1,1,강남스타일,싸이 (PSY),PSY 6th Album
+2012,1,2,FANTASTIC BABY,빅뱅 (BIGBANG),ALIVE
+2012,1,3,나 혼자 (Alone),씨스타 (SISTAR),ALONE
+2012,1,4,벚꽃 엔딩,버스커 버스커 (Busker Busker),버스커 버스커 1집
+2012,1,5,Loving U (러빙 유),씨스타 (SISTAR),Loving U
+2012,1,6,My Love,이승기,숲
+2012,1,7,Day by Day,티아라 (T-ara),Day by Day
+2012,1,8,Electric Shock,에프엑스 (f(x)),Electric Shock
+2012,1,9,Twinkle,태티서 (TaeTiSeo),Twinkle
+2012,1,10,Pandora,카라 (KARA),Pandora
+2013,1,1,으르렁 (Growl),엑소 (EXO),XOXO (Kiss & Hug)
+2013,1,2,썸 (Feat. 릴보이),소유 X 정기고,썸
+2013,1,3,기대해,걸스데이 (Girl's Day),Expectation
+2013,1,4,빠빠빠 (Bar Bar Bar),크레용팝 (Crayon Pop),Bar Bar Bar
+2013,1,5,Give It To Me,씨스타 (SISTAR),Give It To Me
+2013,1,6,첫사랑,버스커 버스커 (Busker Busker),버스커 버스커 2집
+2013,1,7,Red Light,에프엑스 (f(x)),Red Light
+2013,1,8,Empty,위너 (WINNER),2014 S/S
+2013,1,9,눈,코,입,태양 (TAEYANG),RISE
+2013,1,10,Gentleman,싸이 (PSY),Gentleman
+2014,1,1,눈,코,입,태양 (TAEYANG),RISE
+2014,1,2,썸 (Feat. 릴보이),소유 X 정기고,썸
+2014,1,3,Mr. Chu (On Stage),에이핑크 (Apink),Pink Blossom
+2014,1,4,빨개요 (Red),현아 (HyunA),A Talk
+2014,1,5,Touch My Body,씨스타 (SISTAR),TOUCH & MOVE
+2014,1,6,이젠 아니야 (Beautiful Night),비스트 (BEAST),Good Luck
+2014,1,7,Mamma Mia!,카라 (KARA),DAY & NIGHT
+2014,1,8,Good-bye Baby,미쓰에이 (Miss A),Colors
+2014,1,9,Red Light,에프엑스 (f(x)),Red Light
+2014,1,10,Empty,위너 (WINNER),2014 S/S
+2015,1,1,뱅뱅뱅 (BANG BANG BANG),빅뱅 (BIGBANG),A
+2015,1,2,Lion Heart,소녀시대 (SNSD),Lion Heart
+2015,1,3,Dumb Dumb,레드벨벳 (Red Velvet),The Red
+2015,1,4,I (Feat. 버벌진트),태연 (TAEYEON),I - The 1st Mini Album
+2015,1,5,CALL ME BABY,엑소 (EXO),EXODUS
+2015,1,6,If You,빅뱅 (BIGBANG),D
+2015,1,7,I NEED U,방탄소년단 (BTS),화양연화 pt.1
+2015,1,8,Ah-Choo,러블리즈 (Lovelyz),Lovelyz8
+2015,1,9,위아래,이엑스아이디 (EXID),Ah Yeah
+2015,1,10,Dream,수지,백현,Dream
+2016,1,1,CHEER UP,트와이스 (TWICE),PAGE TWO
+2016,1,2,TT,트와이스 (TWICE),TWICEcoaster : LANE 1
+2016,1,3,시간을 달려서 (Rough),여자친구 (GFRIEND),SNOWFLAKE
+2016,1,4,휘파람 (WHISTLE),블랙핑크 (BLACKPINK),SQUARE ONE
+2016,1,5,Monster,엑소 (EXO),EX'ACT
+2016,1,6,너무너무너무,아이오아이 (I.O.I),miss me?
+2016,1,7,피 땀 눈물,방탄소년단 (BTS),WINGS
+2016,1,8,밤편지,아이유 (IU),밤편지
+2016,1,9,Galaxy,볼빨간사춘기 (Bolbbalgan4),Full Album RED PLANET
+2016,1,10,너 그리고 나 (NAVILLERA),여자친구 (GFRIEND),LOL
+2017,1,1,빨간 맛 (Red Flavor),레드벨벳 (Red Velvet),The Red Summer
+2017,1,2,KNOCK KNOCK,트와이스 (TWICE),TWICEcoaster : LANE 2
+2017,1,3,팔레트 (Feat. G-DRAGON),아이유 (IU),Palette
+2017,1,4,DNA,방탄소년단 (BTS),LOVE YOURSELF 承 'Her'
+2017,1,5,Power Up,레드벨벳 (Red Velvet),Summer Magic
+2017,1,6,SIGNAL,트와이스 (TWICE),SIGNAL
+2017,1,7,REALLY REALLY,위너 (WINNER),Fate Number For
+2017,1,8,마지막처럼 (As If It's Your Last),블랙핑크 (BLACKPINK),마지막처럼
+2017,1,9,에너제틱 (Energetic),워너원 (Wanna One),1X1=1 (TO BE ONE)
+2017,1,10,Ko Ko Bop,엑소 (EXO),THE WAR
+2018,1,1,사랑을 했다 (LOVE SCENARIO),아이콘 (iKON),Return
+2018,1,2,뚜두뚜두 (DDU-DU DDU-DU),블랙핑크 (BLACKPINK),SQUARE UP
+2018,1,3,FAKE LOVE,방탄소년단 (BTS),LOVE YOURSELF 轉 'Tear'
+2018,1,4,Bad Boy,레드벨벳 (Red Velvet),The Perfect Red Velvet
+2018,1,5,What is Love?,트와이스 (TWICE),What is Love?
+2018,1,6,별이 빛나는 밤,마마무 (Mamamoo),Yellow Flower
+2018,1,7,여행,볼빨간사춘기 (Bolbbalgan4),여행
+2018,1,8,뿜뿜 (BBOOM BBOOM),모모랜드 (MOMOLAND),GREAT!
+2018,1,9,Roller Coaster,청하 (Chung Ha),Offset
+2018,1,10,사이렌 (Siren),선미 (SUNMI),WARNING
+2019,1,1,작은 것들을 위한 시 (Boy With Luv),BTS (Feat. Halsey),MAP OF THE SOUL : PERSONA
+2019,1,2,FANCY,트와이스 (TWICE),FANCY YOU
+2019,1,3,KILL THIS LOVE,블랙핑크 (BLACKPINK),KILL THIS LOVE
+2019,1,4,음파음파 (Umpah Umpah),레드벨벳 (Red Velvet),The ReVe Festival Day 2
+2019,1,5,Blueming,아이유 (IU),Love poem
+2019,1,6,어른,씨스타 (SISTAR),Grown Up
+2019,1,7,Feel Special,트와이스 (TWICE),Feel Special
+2019,1,8,Tempo,엑소 (EXO),DON'T MESS UP MY TEMPO
+2019,1,9,짐살라빔 (Zimzalabim),레드벨벳 (Red Velvet),The ReVe Festival Day 1
+2019,1,10,Adios,에버글로우 (EVERGLOW),Hush
+2020,1,1,Dynamite,방탄소년단 (BTS),Dynamite
+2020,1,2,How You Like That,블랙핑크 (BLACKPINK),How You Like That
+2020,1,3,에잇 (Prod. & Feat. SUGA),아이유 (IU),eight
+2020,1,4,아무노래,지코 (ZICO),아무노래
+2020,1,5,Nonstop,오마이걸 (OH MY GIRL),NONSTOP
+2020,1,6,Dolphin,오마이걸 (OH MY GIRL),NONSTOP
+2020,1,7,Black Swan,방탄소년단 (BTS),MAP OF THE SOUL : 7
+2020,1,8,Lovesick Girls,블랙핑크 (BLACKPINK),THE ALBUM
+2020,1,9,Psycho,레드벨벳 (Red Velvet),The ReVe Festival Day 3
+2020,1,10,HIP,마마무 (Mamamoo),reality in BLACK
+2021,1,1,Butter,방탄소년단 (BTS),Butter
+2021,1,2,Next Level,에스파 (aespa),Next Level
+2021,1,3,Rollin',브레이브걸스 (Brave Girls),Rollin'
+2021,1,4,LILAC,아이유 (IU),LILAC
+2021,1,5,신호등,이무진,신호등
+2021,1,6,Permission to Dance,방탄소년단 (BTS),Permission to Dance
+2021,1,7,Savage,에스파 (aespa),Savage
+2021,1,8,ASAP,스테이씨 (STAYC),ASAP
+2021,1,9,Weekend,태연 (TAEYEON),Weekend
+2021,1,10,어떻게 이별까지 사랑하겠어, 널 사랑하는 거지,악뮤 (AKMU),항해
+2022,1,1,LOVE DIVE,아이브 (IVE),LOVE DIVE
+2022,1,2,TOMBOY,(여자)아이들,I love
+2022,1,3,Hype Boy,뉴진스 (NewJeans),NewJeans 1st EP \`New Jeans\`
+2022,1,4,After LIKE,아이브 (IVE),After LIKE
+2022,1,5,Attention,뉴진스 (NewJeans),NewJeans 1st EP \`New Jeans\`
+2022,1,6,Still Life,빅뱅 (BIGBANG),Still Life
+2022,1,7,That That (Prod. & Feat. SUGA),싸이 (PSY),PSY 9th
+2022,1,8,Pink Venom,블랙핑크 (BLACKPINK),BORN PINK
+2022,1,9,POP!,나연 (NAYEON),IM NAYEON
+2022,1,10,Good Boy Gone Bad,투모로우바이투게더 (TXT),minisode 2: Thursday's Child
+2023,44,1,Super Shy,NewJeans,2nd EP \`Get Up\`
+2023,44,2,Seven (feat. Latto),정국,Seven
+2023,44,3,I AM,IVE (아이브),I've IVE
+2023,44,4,퀸카 (Queencard),(여자)아이들,I feel
+2023,44,5,Ditto,NewJeans,NewJeans 'OMG'
+2023,44,6,Love Lee,AKMU (악뮤),Love Lee
+2023,44,7,Fast Forward,전소미,GAME PLAN
+2023,44,8,Spicy,aespa,MY WORLD
+2023,44,9,Hype Boy,NewJeans,NewJeans 1st EP \`New Jeans\`
+2023,44,10,After LIKE,IVE (아이브),After LIKE`;
+
+        let parsedData = [];
+        let myChart = null;
+
+        /**
+         * CSV 데이터를 파싱하여 JavaScript 객체 배열로 변환합니다.
+         */
+        function parseCSV(csv) {
+            const lines = csv.split('\n').filter(line => line.trim() !== '');
+            if (lines.length === 0) return [];
+
+            // 헤더 (첫 번째 줄) 파싱
+            const headers = lines[0].split(',');
+            const data = [];
+
+            // 데이터 (두 번째 줄부터) 파싱
+            for (let i = 1; i < lines.length; i++) {
+                // 이 정규식은 따옴표로 묶인 쉼표를 포함한 문자열을 올바르게 처리합니다.
+                const values = lines[i].match(/(?:"[^"]*"|'[^']*'|[^,])+/g) || lines[i].split(',');
+                if (values.length !== headers.length) continue; // 데이터 무결성 체크
+
+                const item = {};
+                for (let j = 0; j < headers.length; j++) {
+                    let value = values[j].trim();
+                    // 따옴표 제거 (CSV 파싱 시 발생 가능)
+                    if (value.startsWith('"') && value.endsWith('"')) {
+                        value = value.substring(1, value.length - 1);
+                    }
+                    if (headers[j] === 'year' || headers[j] === 'rank') {
+                        item[headers[j]] = parseInt(value, 10);
+                    } else {
+                        item[headers[j]] = value;
+                    }
+                }
+                data.push(item);
+            }
+            return data;
+        }
+
+        /**
+         * 파싱된 데이터를 기반으로 연도 드롭다운을 채웁니다.
+         */
+        function populateYearDropdown() {
+            const selectElement = document.getElementById('year-select');
+            // 연도 필터링 및 정렬
+            const years = [...new Set(parsedData.map(item => item.year))]
+                .filter(year => !isNaN(year))
+                .sort((a, b) => b - a); // 최신 연도를 먼저 표시
+
+            selectElement.innerHTML = ''; // 기존 옵션 제거
+
+            if (years.length === 0) {
+                selectElement.innerHTML = '<option value="">데이터 없음</option>';
+                return;
+            }
+
+            // 기본 옵션 추가
+            const defaultOption = document.createElement('option');
+            defaultOption.value = '';
+            defaultOption.textContent = '--- 연도 선택 ---';
+            selectElement.appendChild(defaultOption);
+
+            // 연도 옵션 추가
+            years.forEach(year => {
+                const option = document.createElement('option');
+                option.value = year;
+                option.textContent = year + '년';
+                selectElement.appendChild(option);
+            });
+
+            // 가장 최신 연도를 자동으로 선택하지만 차트 생성은 버튼을 눌러야 합니다.
+            if (years.length > 0) {
+                selectElement.value = years[0];
+            }
+        }
+
+        /**
+         * 선택된 연도에 따라 차트를 업데이트합니다. (버튼 클릭 시 호출)
+         */
+        function handleYearChange() {
+            const selectedYear = parseInt(document.getElementById('year-select').value);
+            const chartTitle = document.getElementById('chart-title');
+            const noDataMessage = document.getElementById('no-data-message');
+            const chartCanvas = document.getElementById('rankingChart');
+
+            // 유효한 연도가 선택되지 않은 경우
+            if (isNaN(selectedYear)) {
+                 if (myChart) {
+                    myChart.destroy();
+                    myChart = null;
+                }
+                chartTitle.textContent = '연도를 선택해 주세요.';
+                noDataMessage.textContent = '데이터를 보려면 위의 연도를 선택하고 "차트 생성" 버튼을 눌러주세요.';
+                noDataMessage.classList.remove('hidden');
+                chartCanvas.classList.add('hidden');
+                return;
+            }
+
+            // Top 10 데이터 필터링: rank 필드가 숫자 10 이하인 데이터만 선택
+            const top10Data = parsedData
+                .filter(item => item.year === selectedYear && item.rank >= 1 && item.rank <= 10)
+                .sort((a, b) => a.rank - b.rank); // 순위 오름차순 정렬 (1위가 맨 위)
+
+            // 데이터가 없는 경우 처리
+            if (top10Data.length === 0) {
+                if (myChart) {
+                    myChart.destroy();
+                    myChart = null;
+                }
+                chartTitle.textContent = `${selectedYear}년 K-POP TOP 10 랭킹 (데이터 없음)`;
+                noDataMessage.textContent = '선택된 연도의 Top 10 데이터가 없습니다. 다른 연도를 선택해주세요.';
+                noDataMessage.classList.remove('hidden');
+                chartCanvas.classList.add('hidden');
+                return;
+            }
+
+            // 차트 생성
+            chartTitle.textContent = `${selectedYear}년 K-POP TOP 10 랭킹`;
+            noDataMessage.classList.add('hidden');
+            chartCanvas.classList.remove('hidden');
+
+            // Chart.js에 사용할 레이블과 데이터 준비
+            const labels = top10Data.map(item => `${item.rank}위: ${item.song_title} (${item.artist})`);
+            const data = top10Data.map(item => item.rank);
+
+            // 기존 차트 파괴
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            const ctx = chartCanvas.getContext('2d');
+
+            myChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '순위',
+                        data: data,
+                        backgroundColor: Array(10).fill('rgba(255, 77, 136, 0.8)'), // kpop-pink
+                        borderColor: Array(10).fill('rgba(255, 77, 136, 1)'),
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        hoverBackgroundColor: Array(10).fill('rgba(77, 157, 255, 1)'), // kpop-blue
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // 수평 막대 그래프로 변경
+                    responsive: true,
+                    maintainAspectRatio: false, // 컨테이너에 맞게 크기 조정
+                    plugins: {
+                        legend: {
+                            display: false // 범례 숨김
+                        },
+                        title: {
+                            display: true,
+                            text: '곡 제목 및 아티스트',
+                            position: 'left', // y축 제목으로 사용
+                            font: {
+                                size: 14,
+                                weight: 'bold'
+                            },
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` 순위: ${context.raw}위`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                // 막대가 1위부터 10위까지 오른쪽으로 뻗어나가도록 설정
+                                text: '순위 (막대가 길수록 순위가 낮음)',
+                                font: { weight: 'bold' }
+                            },
+                            // x축을 순위(1~10)에 맞게 설정
+                            min: 1,
+                            max: 10,
+                            reverse: false, // 막대가 1위부터 10위까지 오른쪽으로 뻗어나가게 하려면 reverse: false
+                            ticks: {
+                                stepSize: 1,
+                                precision: 0,
+                                callback: function(value) {
+                                    return value + '위';
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)',
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: false, // 레이블에 순위가 포함되어 있으므로 Y축 제목은 숨김
+                            },
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 차트 캔버스 높이 동적으로 설정 (모바일에서도 잘 보이게)
+            chartCanvas.style.height = `${Math.max(400, top10Data.length * 50)}px`;
+        }
+
+        // 초기화 함수
+        window.onload = function() {
+            console.log('페이지 로드 및 초기화 시작');
+            parsedData = parseCSV(csvData);
+            console.log(`총 ${parsedData.length}개의 데이터 항목 파싱 완료`);
+            populateYearDropdown();
+
+            const chartTitle = document.getElementById('chart-title');
+            const noDataMessage = document.getElementById('no-data-message');
+            const chartCanvas = document.getElementById('rankingChart');
+
+            if (parsedData.length === 0) {
+                chartTitle.textContent = '';
+                noDataMessage.textContent = 'CSV 파일에서 데이터를 읽어오지 못했습니다.';
+                noDataMessage.classList.remove('hidden');
+                chartCanvas.classList.add('hidden');
+            } else {
+                 // 초기 로드 시 차트를 숨기고 사용자에게 버튼 클릭을 유도
+                chartTitle.textContent = '연도를 선택하고 "차트 생성" 버튼을 눌러주세요.';
+                noDataMessage.textContent = '데이터를 보려면 위의 연도를 선택하고 "차트 생성" 버튼을 눌러주세요.';
+                noDataMessage.classList.remove('hidden');
+                chartCanvas.classList.add('hidden');
+            }
+        };
+    </script>
+</body>
+</html>

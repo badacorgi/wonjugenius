@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>학생 코딩 결과물 선택</title>
+    <!-- Pretendard 폰트 추가 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        /* --- 기본 스타일 --- */
+        body {
+            font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            margin: 0;
+            color: #333;
+        }
+
+        /* --- 메뉴바 --- */
+        .main-header {
+            background: rgba(44, 62, 80, 0.95);
+            padding: 12px 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .header-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+        }
+
+        .nav-button {
+            color: white;
+            text-decoration: none;
+            font-size: 1.1rem;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 8px;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        .nav-button:hover {
+            background-color: rgba(255, 255, 255, 0.15);
+        }
+
+        /* --- 메인 컨텐츠 --- */
+        .content-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 50px 20px;
+            box-sizing: border-box;
+        }
+
+        /* --- 메인 타이틀 --- */
+        h1 {
+            font-size: 2.8rem;
+            color: #2c3e50;
+            text-shadow: 1px 1px 3px rgba(44, 62, 80, 0.1);
+            margin-top: 0;
+            margin-bottom: 50px;
+            text-align: center;
+        }
+
+        /* --- 버튼 그리드 레이아웃 --- */
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        /* --- 결과물 선택 버튼 --- */
+        .result-button {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            text-decoration: none;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+            aspect-ratio: 1.5 / 1;
+            cursor: pointer;
+        }
+
+        .result-button:hover {
+            transform: translateY(-7px) scale(1.03);
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.2);
+            filter: brightness(1.1);
+        }
+
+        /* --- 안내 메시지 모달 --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s, visibility 0.3s;
+        }
+        .modal-overlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            text-align: center;
+            min-width: 300px;
+            transform: scale(0.9);
+            transition: transform 0.3s;
+        }
+        .modal-overlay.visible .modal-content {
+             transform: scale(1);
+        }
+        .modal-content p {
+            font-size: 1.2rem;
+            color: #333;
+            margin: 0 0 20px 0;
+        }
+        #modal-close-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #modal-close-btn:hover {
+            background: #2980b9;
+        }
+
+
+        /* --- 모바일 화면 대응 --- */
+        @media (max-width: 900px) {
+            .button-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            h1 { font-size: 2.2rem; }
+        }
+        
+        @media (max-width: 500px) {
+            .button-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 15px;
+            }
+             h1 { font-size: 1.8rem; }
+            .result-button { font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <header class="main-header">
+        <div class="header-container">
+            <a href="index.html" class="nav-button">🏠 메인 페이지</a>
+        </div>
+    </header>
+
+    <main class="content-wrapper">
+        <h1>학생 결과물 선택 🚀</h1>
+        <div class="button-grid">
+            <!-- 자바스크립트로 버튼이 여기에 생성됩니다. -->
+        </div>
+    </main>
+    
+    <!-- 파일 없음 안내 모달 -->
+    <div id="alert-modal" class="modal-overlay">
+        <div class="modal-content">
+            <p id="modal-message"></p>
+            <button id="modal-close-btn">닫기</button>
+        </div>
+    </div>
+
+    <script>
+        const container = document.querySelector('.button-grid');
+        const modal = document.getElementById('alert-modal');
+        const modalMessage = document.getElementById('modal-message');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        
+        const students = [
+            '곽예진', '김경민', '김재윤', '나인성', '노현오', 
+            '박민석', '박지호', '손태웅', '염승주', '윤호', 
+            '임예준', '임태헌', '최원빈', '추지오', '한신'
+        ];
+
+        const colors = [
+            'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', 'linear-gradient(135deg, #48c6ef 0%, #6f86d6 100%)',
+            'linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%)', 'linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%)',
+            'linear-gradient(135deg, #00c6fb 0%, #005bea 100%)', 'linear-gradient(135deg, #5f72be 0%, #9921e8 100%)',
+            'linear-gradient(135deg, #a8c0ff 0%, #3f2b96 100%)', 'linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%)',
+            'linear-gradient(135deg, #30cfd0 0%, #330867 100%)', 'linear-gradient(135deg, #5ee7df 0%, #b490ca 100%)',
+            'linear-gradient(135deg, #8BC6EC 0%, #9599E2 100%)', 'linear-gradient(135deg, #74ebd5 0%, #ACB6E5 100%)',
+            'linear-gradient(135deg, #2af598 0%, #009efd 100%)', 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+            'linear-gradient(135deg, #6a82fb 0%, #fc5c7d 100%)'
+        ];
+
+        // 학생 수만큼 버튼 생성
+        students.forEach((name, i) => {
+            const button = document.createElement('a');
+            button.className = 'result-button';
+            button.dataset.studentFile = `student${i + 1}.html`;
+            button.dataset.studentName = name;
+            button.textContent = `${name} 결과물`;
+            button.style.background = colors[i % colors.length];
+            container.appendChild(button);
+        });
+
+        // 버튼 클릭 이벤트 처리
+        container.addEventListener('click', (event) => {
+            const button = event.target.closest('.result-button');
+            if (!button) return;
+
+            const studentFile = button.dataset.studentFile;
+            const studentName = button.dataset.studentName;
+            const originalText = button.textContent;
+            button.textContent = '확인 중...';
+
+            // 파일 존재 여부 확인
+            fetch(studentFile, { method: 'HEAD' })
+                .then(response => {
+                    if (response.ok) {
+                        window.location.href = studentFile;
+                    } else {
+                        modalMessage.textContent = `${studentName} 학생의 결과물이 없습니다.`;
+                        modal.classList.add('visible');
+                        button.textContent = originalText;
+                    }
+                })
+                .catch(error => {
+                    console.error('File check error:', error);
+                    modalMessage.textContent = '파일 확인 중 오류가 발생했습니다.';
+                    modal.classList.add('visible');
+                    button.textContent = originalText;
+                });
+        });
+
+        // 모달 닫기
+        function closeModal() {
+            modal.classList.remove('visible');
+        }
+        modalCloseBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal) closeModal();
+        });
+
+    </script>
+</body>
+</html>
+

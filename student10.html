@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-드라마 인기 랭킹 Top N</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#E50914', // 넷플릭스 붉은색 계열
+                        'secondary': '#141414', // 어두운 배경색
+                        'text-light': '#E5E7EB',
+                        'text-dark': '#374151',
+                        'accent-blue': '#3B82F6', // Top N 버튼 활성화 색상
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 기본 스크롤바 스타일 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #4B5563; /* Gray-600 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background-color: #1F2937; /* Gray-800 */
+        }
+
+        /* 테이블 헤더의 고정 */
+        .sticky-header th {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        /* 모바일 뷰에서 카드 스타일을 위한 커스텀 CSS */
+        @media (max-width: 768px) {
+            .table-row {
+                display: block;
+                border-bottom: 8px solid #374151; /* Row separator */
+                padding-bottom: 1rem;
+                padding-top: 0.5rem;
+            }
+            .table-cell {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 0.25rem 0;
+            }
+            .table-cell::before {
+                content: attr(data-label);
+                font-weight: 600;
+                color: #9CA3AF; /* Gray-400 */
+                flex-shrink: 0;
+                margin-right: 1rem;
+            }
+            .table-header {
+                display: none; /* Hide original table headers */
+            }
+        }
+    </style>
+</head>
+<body class="bg-secondary text-text-light min-h-screen p-4 sm:p-8 font-sans">
+
+    <!-- 메인 컨테이너 -->
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8 sm:mb-12">
+            <h1 id="header-title" class="text-4xl sm:text-5xl font-extrabold text-primary mb-2 tracking-tight">
+                K-드라마 인기 랭킹 Top 15
+            </h1>
+            <p id="header-subtitle" class="text-lg sm:text-xl text-gray-400">
+                현재 정렬 순서대로 상위 15개의 인기 드라마만 표시됩니다.
+            </p>
+        </header>
+
+        <!-- Top N 선택 버튼 -->
+        <div class="flex flex-wrap gap-3 mb-6 justify-center p-3 bg-gray-900 rounded-xl shadow-inner">
+            <span class="text-gray-300 font-semibold self-center mr-2 hidden sm:inline">표시 개수 선택:</span>
+            <button data-n="3" class="top-n-btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md">Top 3</button>
+            <button data-n="5" class="top-n-btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md">Top 5</button>
+            <button data-n="10" class="top-n-btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md">Top 10</button>
+            <button data-n="15" class="top-n-btn bg-accent-blue text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-md">Top 15</button>
+        </div>
+
+
+        <!-- 데이터 제어 (정렬 버튼) -->
+        <div class="flex flex-wrap gap-4 mb-6 justify-center">
+            <button id="sort-rank" class="sort-btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-lg flex items-center">
+                <span class="mr-2">순위별 정렬</span>
+                <span id="rank-icon" class="text-primary">▲</span>
+            </button>
+            <button id="sort-rating" class="sort-btn bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 shadow-lg flex items-center">
+                <span class="mr-2">평점별 정렬</span>
+                <span id="rating-icon" class="text-gray-400"></span>
+            </button>
+        </div>
+
+        <!-- 랭킹 테이블/리스트 컨테이너 -->
+        <div class="bg-gray-800 rounded-xl shadow-2xl overflow-hidden">
+            <div class="overflow-x-auto max-h-[70vh]">
+                <table class="min-w-full table-auto text-sm text-left text-gray-200">
+                    <thead class="text-xs uppercase bg-gray-900 sticky-header table-header">
+                        <tr>
+                            <th scope="col" class="px-3 py-3 w-16 text-center rounded-tl-xl">순위</th>
+                            <th scope="col" class="px-6 py-3 min-w-40">드라마 제목</th>
+                            <th scope="col" class="px-6 py-3 w-20 text-center">평점</th>
+                            <th scope="col" class="px-6 py-3 hidden sm:table-cell w-24 text-center">방영 연도</th>
+                            <th scope="col" class="px-6 py-3 hidden lg:table-cell">장르</th>
+                            <th scope="col" class="px-6 py-3 hidden xl:table-cell rounded-tr-xl">주요 출연진</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ranking-body">
+                        <!-- 데이터가 여기에 렌더링됩니다 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 파일에서 제공된 CSV 데이터를 여기에 직접 포함합니다.
+        const csvData = `Name,Year of release,Aired Date,Aired On,Number of Episode,Network,Duration,Content Rating,Synopsis,Cast,Genre,Tags,Rank,Rating
+Move to Heaven,2021,"May 14, 2021", Friday,10,Netflix ,52 min.,18+ Restricted (violence & profanity) ,"Geu Roo is a young autistic man. He works for his father’s business “Move To Heaven.” Their job is to arrange items left by deceased people. One day, Geu Roo's own father dies. Geu Roo is left alone, but his uncle Sang Koo suddenly appears in front of him. Sang Koo is a cold man. He was a martial artist who fought in underground matches. He went to prison because of what happened at his fight. Sang Koo now becomes Geu Roo’s guardian. They run “Move To Heaven” together.","Lee Je Hoon, Tang Jun Sang, Hong Seung Hee, Jung Suk Yong, Jung Young Joo, Lee Moon Shik","Life,  Drama,  Family ","Autism, Uncle-Nephew Relationship, Death, Savant Syndrome, Mourning, Tearjerker, Father-Son Relationship, Life Lesson, Ex-convict, Cleaning And Organizing",#1,9.2
+Hospital Playlist,2020,"Mar 12, 2020 - May 28, 2020", Thursday,12,"Netflix,  tvN ",1 hr. 30 min.,15+ - Teens 15 or older ,The stories of people going through their days that are seemingly ordinary but actually special, at the hospital, a place known as the microcosm of life, where someone is being born and someone's life meets their ending. The five doctors are long-time friends since they entered medical school together 20 years ago.,\"Jo Jung Suk, Yoo Yeon Seok, Jung Kyung Ho, Kim Dae Myung, Jeon Mi Do\",\"Romance,  Life,  Drama,  Medical \",\"Hospital, Friend Group, Band, Slice Of Life, Medical School, Surgery, Strong Friendship, Nice Male Lead, Older Male Lead, Workplace Romance\",#2,9.1
+My Mister,2018,"Mar 21, 2018 - May 17, 2018", Wednesday, Thursday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A man in his 40s endures the weight of life, and a woman in her 20s lives a rough life. They both find comfort in each other's lives.,\"Lee Sun Kyun, IU, Go Doo Shim, Park Ho San, Song Sae Byeok, Lee Ji Ah\",\"Life,  Drama,  Family \",\"Life Struggles, Slice Of Life, Age Gap, Hardships, Depression, Office Worker, Contract, Debt, Healing, Nice Male Lead\",#3,9.1
+Reply 1988,2015,"Nov  6, 2015 - Jan 16, 2016", Friday, Saturday,20,tvN ,1 hr. 30 min.,15+ - Teens 15 or older ,Five childhood friends living in the same neighborhood of Ssangmundong use each other's homes as their own.,\"Lee Hye Ri, Park Bo Gum, Go Kyung Pyo, Ryu Jun Yeol, Lee Dong Hwi, Choi Sung Won\",\"Comedy,  Romance,  Youth,  Life,  Drama,  Family \",\"Childhood Friends, Slice Of Life, First Love, Multiple Mains, Set In 1980s, Multiple Couples, Love Triangle, Strong Friendship, Flashback, Nice Male Lead\",#4,9.1
+Signal,2016,"Jan 22, 2016 - Mar 12, 2016", Friday, Saturday,16,tvN ,1 hr. 5 min.,15+ - Teens 15 or older ,A criminal profiler and a detective communicate with a detective in the past via a walkie-talkie to solve cold cases.,\"Lee Je Hoon, Kim Hye Soo, Cho Jin Woong, Jang Hyun Sung, Kim Won Hae, Jung Hae Kyun\",\"Thriller,  Mystery,  Drama,  Sci-Fi \",\"Time Travel, Police, Detective, Crime Solver, Cold Case, Based On A True Story, Corruption, Multiple Mains, Serial Killer, Past And Present\",#5,9.1
+The World of the Married,2020,"Mar 27, 2020 - May 16, 2020", Friday, Saturday,16,jTBC ,1 hr. 20 min.,18+ Restricted (violence & profanity) ,A doctor's seemingly perfect life begins to fall apart when she suspects her husband of cheating, leading to a path of revenge and retribution.,\"Kim Hee Ae, Park Hae Joon, Han So Hee, Kim Young Min, Chae Gook Hee, Lee Hak Joo\",\"Thriller,  Romance,  Drama,  Melodrama \",\"Cheating, Divorce, Strong Female Lead, Revenge, Adultery, Affairs, Mother-Son Relationship, Rich Male Lead, Manipulation, Nice Male Lead\",#6,9.1
+Goblin,2016,"Dec  2, 2016 - Jan 21, 2017", Friday, Saturday,16,tvN ,1 hr. 15 min.,15+ - Teens 15 or older ,Kim Shin is a Goblin, a decorated military general from the Goryeo Dynasty who was betrayed and killed by the jealous king. He is cursed to remain immortal until he finds his destined bride to remove the sword in his chest.,\"Gong Yoo, Kim Go Eun, Lee Dong Wook, Yoo In Na, Yook Sung Jae\",\"Historical,  Romance,  Fantasy,  Melodrama \",\"Grim Reaper, Supernatural, Ghost, Age Gap, Reincarnation, Curse, Cohabitation, Past And Present, Strong Female Lead, Nice Male Lead, Older Male Lead\",#7,9.0
+Flower of Evil,2020,"Jul 29, 2020 - Sep 23, 2020", Wednesday, Thursday,16,tvN ,1 hr. 5 min.,15+ - Teens 15 or older ,A man who changes his identity and hides his dark past. His wife, a detective, is set to uncover the truth about him.,\"Lee Joon Gi, Moon Chae Won, Jang Hee Jin, Seo Hyun Woo, Jung Seo Yeon, Choi Dae Hoon\",\"Thriller,  Romance,  Crime,  Melodrama \",\"Husband Wife Relationship, Amnesia, Identity Change, Detective, Serial Killer, Psychopath, Suspense, Hidden Identity, Strong Female Lead, Nice Male Lead\",#8,9.0
+Crash Landing on You,2019,"Dec 14, 2019 - Feb 16, 2020", Saturday, Sunday,16,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,A South Korean heiress accidentally crash-lands in North Korea while paragliding and falls in love with a North Korean army officer.,\"Hyun Bin, Son Ye Jin, Seo Ji Hye, Kim Jung Hyun, Yang Kyung Won, Kim Sun Young\",\"Romance,  Comedy,  Political,  Melodrama \",\"North Vs South Korea, Rich Female Lead, Accidental Kiss, Fictional Country, Strong Female Lead, Military, Second Couple, Fate, Nice Male Lead, Forbidden Love\",#9,9.0
+Vincenzo,2021,"Feb 20, 2021 - May  2, 2021", Saturday, Sunday,20,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,An Italian Mafia lawyer of Korean descent returns to South Korea and fights against a corrupt conglomerate using his villainous methods.,\"Song Joong Ki, Jeon Yeo Been, Ok Taec Yeon, Kim Yeo Jin, Jo Han Chul, Kwak Dong Yeon\",\"Comedy,  Law,  Romance,  Crime \",\"Mafia, Anti-Hero Male Lead, Revenge, Lawyer, Corruption, Smart Male Lead, Strong Female Lead, Nice Male Lead, Hidden Identity, Dark Comedy\",#10,9.0
+Weightlifting Fairy Kim Bok Joo,2016,"Nov 16, 2016 - Jan 11, 2017", Wednesday, Thursday,16,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,A coming-of-age story about a group of college athletes chasing their dreams, fighting for what they love, and finding romance.,\"Lee Sung Kyung, Nam Joo Hyuk, Kyung Soo Jin, Lee Jae Yoon, Lee Joo Young, Cho Hye Jung\",\"Comedy,  Romance,  Youth,  Sports \",\"College, Friends To Lovers, Athletes, First Love, Strong Female Lead, Swimmer Male Lead, Childhood Friends, Nice Male Lead, Cheerful Female Lead, Cute Relationship\",#11,9.0
+Healer,2014,"Dec  8, 2014 - Feb 10, 2015", Monday, Tuesday,20,KBS2 ,59 min.,15+ - Teens 15 or older ,A mysterious night courier known as 'Healer' is hired by a famous reporter to find a young woman. Their intertwined past begins to unravel.,\"Ji Chang Wook, Park Min Young, Yoo Ji Tae, Park Sang Won, Park Sang Myeon, Oh Gwang Rok\",\"Action,  Thriller,  Romance,  Mystery \",\"Journalist, Secret Identity, Past Trauma, Strong Female Lead, Hidden Identity, Nice Male Lead, Action Hero, Amnesia, Revenge, Cute Relationship\",#12,8.9
+Strong Woman Do Bong Soon,2017,"Feb 24, 2017 - Apr 15, 2017", Friday, Saturday,16,jTBC ,1 hr. 7 min.,15+ - Teens 15 or older ,Do Bong Soon is born with superhuman strength, which she tries to hide. She is hired as a bodyguard to a rich, eccentric CEO of a gaming company.,\"Park Bo Young, Park Hyung Sik, Ji Soo, Jun Suk Ho, An Woo Yeon, Kim Min Kyo\",\"Romance,  Comedy,  Fantasy,  Action \",\"Supernatural Power, Strong Female Lead, CEO, Bodyguard, Love Triangle, Childhood Friends, Funny Male Lead, Nice Male Lead, Cute Relationship, Rich Male Lead\",#13,8.9
+It's Okay to Not Be Okay,2020,"Jun 20, 2020 - Aug  9, 2020", Saturday, Sunday,16,tvN ,1 hr. 15 min.,15+ - Teens 15 or older ,A community health worker in a psychiatric ward and a children's book writer with antisocial personality disorder heal each other's emotional and psychological wounds.,\"Kim Soo Hyun, Seo Ye Ji, Oh Jung Se, Park Gyu Young, Kim Joo Hun, Park Jin Joo\",\"Romance,  Psychological,  Drama,  Fantasy \",\"Mental Health, Dark Past, Trauma, Strong Female Lead, Love Triangle, Childhood Friends, Nice Male Lead, Brother-Brother Relationship, Cute Relationship, Rich Male Lead\",#14,8.9
+Extracurricular,2020,"Apr 29, 2020", Wednesday,10,Netflix ,55 min.,18+ Restricted (violence & profanity) ,A model student runs an illegal and dangerous business to earn money for his college tuition, but his secret is discovered by a school bully.,\"Kim Dong Hee, Park Ju Hyun, Jung Da Bin, Nam Yoon Su, Choi Min Soo, Park Hyuk Kwon\",\"Thriller,  Crime,  Drama,  School \",\"High School, Bullying, Prostitution, Student, Hidden Identity, Criminal, Plot Twist, Strong Female Lead, Nice Male Lead, Dark\",#15,8.9
+The Uncanny Counter,2020,"Nov 28, 2020 - Jan 24, 2021", Saturday, Sunday,16,OCN ,1 hr. 5 min.,15+ - Teens 15 or older ,High school student So Mun joins the 'Counters,' a group of demon hunters who disguise themselves as employees of a noodle restaurant.,\"Jo Byeong Gyu, Yoo Joon Sang, Kim Se Jeong, Yum Hye Ran, Ahn Suk Hwan, Moon Sook\",\"Action,  Mystery,  Drama,  Supernatural \",\"Supernatural Power, Ghost, Demon Hunter, High School, Amnesia, Found Family, Trauma, Strong Female Lead, Nice Male Lead, Dark\",#16,8.9
+Hometown Cha-Cha-Cha,2021,"Aug 28, 2021 - Oct 17, 2021", Saturday, Sunday,16,tvN ,1 hr. 17 min.,15+ - Teens 15 or older ,A dentist from Seoul relocates to a seaside village and meets an all-around handyman who is technically unemployed but excels at odd jobs.,\"Shin Min Ah, Kim Seon Ho, Lee Sang Yi, Gong Min Jung, Kim Young Ok, Jo Han Chul\",\"Romance,  Comedy,  Life,  Melodrama \",\"Small Town, Dentist, Nice Male Lead, Opposites Attract, Cohabitation, Second Couple, Cute Relationship, Fate, Nice Female Lead, Rich Male Lead\",#17,8.8
+The Red Sleeve,2021,"Nov 12, 2021 - Jan  1, 2022", Friday, Saturday,17,MBC ,1 hr. 10 min.,15+ - Teens 15 or older ,A royal court romance between a court lady who wants to protect the life she has chosen and an emperor who prioritizes the country over love.,\"Lee Jun Ho, Lee Se Young, Kang Hoon, Lee Deok Hwa, Park Ji Young, Jang Hee Jin\",\"Historical,  Romance,  Drama,  Melodrama \",\"Crown Prince, Court Lady, Power Struggle, Royal Family, Strong Female Lead, Nice Male Lead, Forbidden Love, Political, Tragic Love, Nice Female Lead\",#18,8.8
+Sky Castle,2018,"Nov 23, 2018 - Feb  1, 2019", Friday, Saturday,20,jTBC ,1 hr. 15 min.,15+ - Teens 15 or older ,Four women living in a luxurious residential area called SKY Castle try to get their children into top universities, often resorting to extreme measures.,\"Yum Jung Ah, Lee Tae Ran, Yoon Se Ah, Oh Na Ra, Kim Seo Hyung, Jung Joon Ho\",\"Thriller,  Satire,  Drama,  Family \",\"Elite Life, Rich People, Mothers, Student, High School, Manipulation, Pressure To Study, Strong Female Lead, Nice Male Lead, Dark\",#19,8.8
+Hot Stove League,2019,"Dec 13, 2019 - Feb 14, 2020", Friday, Saturday,16,SBS ,1 hr. 10 min.,15+ - Teens 15 or older ,A new general manager with a troubled past is hired to turn around the struggling baseball team, 'Dreams,' which has finished last for four consecutive years.,\"Namgoong Min, Park Eun Bin, Oh Jung Se, Jo Byeong Gyu, Son Jong Hak, Lee Jun Hyuk\",\"Life,  Drama,  Sports,  Business \",\"Baseball, Sports Team, Manager, Workplace, Office Worker, Strong Female Lead, Nice Male Lead, Smart Male Lead, Multiple Mains, Slice Of Life\",#20,8.8
+Twenty Five Twenty One,2022,"Feb 12, 2022 - Apr  3, 2022", Saturday, Sunday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,In a time when dreams seem out of reach, a high school fencer meets a hard-working young man who seeks to rebuild his life.,\"Kim Tae Ri, Nam Joo Hyuk, Bona, Choi Hyun Wook, Lee Joo Myung, Seo Jae Hee\",\"Romance,  Youth,  Life,  Melodrama \",\"Fencing, Newspaper Reporter, First Love, High School, Set In 1990s, Athlete, Strong Female Lead, Nice Male Lead, Cute Relationship, Fate\",#21,8.8
+Mr. Sunshine,2018,"Jul  7, 2018 - Sep 30, 2018", Saturday, Sunday,24,tvN ,1 hr. 15 min.,15+ - Teens 15 or older ,During the U.S. expedition to Korea in 1871, a young boy from a poor background travels to America and returns as a U.S. Marine Corps officer. He meets and falls in love with an aristocrat's daughter.,\"Lee Byung Hun, Kim Tae Ri, Yoo Yeon Seok, Byun Yo Han, Kim Min Jung, Choi Mu Sung\",\"Historical,  Romance,  Melodrama,  Political \",\"Strong Female Lead, Historical Fiction, Star-Crossed Lovers, Joseon Dynasty, Military, Politics, Forbidden Love, Nice Male Lead, Older Male Lead, Class Difference\",#22,8.8
+Prison Playbook,2017,"Nov 22, 2017 - Jan 18, 2018", Wednesday, Thursday,16,tvN ,1 hr. 35 min.,15+ - Teens 15 or older ,A superstar baseball pitcher is incarcerated after assaulting a man who tried to sexually abuse his sister. The drama follows his life behind bars.,\"Park Hae Soo, Jung Kyung Ho, Krystal Jung, Im Chul Hyung, Choi Moo Sung, Jung Woong In\",\"Comedy,  Life,  Drama \",\"Prison, Baseball, Slice Of Life, Nice Male Lead, Strong Friendship, Nice Male Lead, Ex-convict, Black Comedy, Brother-Sister Relationship, Sport Star\",#23,8.8
+W,2016,"Jul 20, 2016 - Sep 14, 2016", Wednesday, Thursday,16,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,A surgeon's daughter enters the world of a popular webtoon and falls in love with the main character.,\"Lee Jong Suk, Han Hyo Joo, Kim Eui Sung, Lee Tae Hwan, Park Won Sang, Cha Kwang Soo\",\"Romance,  Fantasy,  Melodrama,  Sci-Fi \",\"Parallel Universe, Webtoon, Strong Female Lead, Nice Male Lead, Doctor, Fate, Rich Male Lead, Cute Relationship, Artist, Amnesia\",#24,8.8
+The Good Bad Mother,2023,"Apr 26, 2023 - Jun  8, 2023", Wednesday, Thursday,14,jTBC ,1 hr. 15 min.,15+ - Teens 15 or older ,A single mother who works hard to raise her son and make him a successful prosecutor, forcing him to be "bad." However, he loses his memory and returns to her life, forcing them to embark on a journey of healing.,\"Ra Mi Ran, Lee Do Hyun, Ahn Eun Jin, Yoo In Soo, Choi Moo Sung, Jung Woong In\",\"Comedy,  Life,  Drama,  Family \",\"Mother-Son Relationship, Amnesia, Prosecutor, Single Mother, Pigs, Nice Male Lead, Hardworking Female Lead, Countryside, Healing, Family Conflict\",#25,8.8
+One Spring Night,2019,"May 22, 2019 - Jul 11, 2019", Wednesday, Thursday,16,MBC ,60 min.,15+ - Teens 15 or older ,An unexpected love story between a librarian who is in a long-term relationship and a pharmacist who is a single father.,\"Han Ji Min, Jung Hae In, Kim Jun Han, Joo Min Kyung, Lee Sang Hee, Oh Seon Jeong\",\"Romance,  Drama,  Melodrama \",\"Nice Male Lead, Single Father, Librarian, Older Male Lead, Nice Female Lead, Love Triangle, Breakup, Realistic, Co-worker Relationship, Family Conflict\",#26,8.8
+Kill Me, Heal Me,2015,"Jan  7, 2015 - Mar 12, 2015", Wednesday, Thursday,20,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,A love story between a wealthy man with seven personalities (DID) and a first-year psychiatric resident who becomes his secret doctor.,\"Ji Sung, Hwang Jung Eum, Park Seo Joon, Oh Min Suk, Kim Yoo Ri, Choi Won Young\",\"Comedy,  Romance,  Drama,  Medical \",\"Multiple Personality Disorder, Doctor, Trauma, Rich Male Lead, Nice Female Lead, Nice Male Lead, Cohabitation, Past Life, Past Trauma, Love Triangle\",#27,8.8
+Queen Seondeok,2009,"May 25, 2009 - Dec 22, 2009", Monday, Tuesday,62,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,The story of Princess Deokman, who becomes the legendary Queen Seondeok of Silla.,\"Lee Yo Won, Go Hyun Jung, Uhm Tae Woong, Kim Nam Gil, Park Ye Jin, Jo Min Ki\",\"Historical,  Romance,  Political \",\"Strong Female Lead, Historical Fiction, Power Struggle, Joseon Dynasty, Politics, Nice Male Lead, Queen, Warrior, Strong Male Lead, Nice Female Lead\",#28,8.8
+Navillera,2021,"Mar 22, 2021 - Apr 27, 2021", Monday, Tuesday,12,tvN ,1 hr. 5 min.,15+ - Teens 15 or older ,A 70-year-old man who decides to pursue his lifelong dream of learning ballet and the 23-year-old dancer who becomes his mentor.,\"Park In Hwan, Song Kang, Na Moon Hee, Hong Seung Hee, Kim Tae Hoon, Yoon Ji Hye\",\"Life,  Drama,  Family \",\"Ballet, Grandfather-Grandson Relationship, Mentorship, Stage Performance, Slice Of Life, Alzheimer's Disease, Dream, Nice Male Lead, Healing, Nice Female Lead\",#29,8.8
+Beyond Evil,2021,"Feb 19, 2021 - Apr 10, 2021", Friday, Saturday,16,jTBC ,1 hr. 8 min.,15+ - Teens 15 or older ,Two fearless policemen work together to catch a serial killer, blurring the line between good and evil.,\"Shin Ha Kyun, Yeo Jin Goo, Choi Dae Hoon, Choi Jin Ho, Kim Shin Rok, Chun Ho Jin\",\"Thriller,  Mystery,  Psychological \",\"Serial Killer, Police, Detective, Corruption, Investigation, Strong Male Lead, Nice Male Lead, Dark, Revenge, Psychopath\",#30,8.7
+When the Camellia Blooms,2019,"Sep 18, 2019 - Nov 21, 2019", Wednesday, Thursday,20,KBS2 ,1 hr. 5 min.,15+ - Teens 15 or older ,A single mother moves to a small town where she runs a bar named 'Camellia' and becomes the target of a serial killer. She is protected by a kind, dorky policeman who falls in love with her.,\"Gong Hyo Jin, Kang Ha Neul, Kim Ji Suk, Son Dam Bi, Oh Jung Se, Yeom Hye Ran\",\"Thriller,  Comedy,  Romance,  Drama,  Family \",\"Single Mother, Mystery, Motherhood, Serial Killer, Mother-Son Relationship, Hardworking Female Lead, Dorky Male Lead, Male Chases Female First, Nice Male Lead, Independent Female Lead\",#31,8.7
+Alchemy of Souls,2022,"Jun 18, 2022 - Aug 28, 2022", Saturday, Sunday,20,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,A powerful sorceress's soul is trapped inside a blind woman's body, and she meets a noble family's son who needs her help to change his destiny.,\"Lee Jae Wook, Jung So Min, Hwang Min Hyun, Yoo Joon Sang, Oh Na Ra, Shin Seung Ho\",\"Historical,  Romance,  Fantasy,  Action \",\"Magic, Fantasy World, Soul Swap, Strong Female Lead, Nice Male Lead, Bodyguard, Fate, Second Couple, Hidden Identity, Cute Relationship\",#32,8.7
+Secret Garden,2010,"Nov 13, 2010 - Jan 16, 2011", Saturday, Sunday,20,SBS ,1 hr. 10 min.,15+ - Teens 15 or older ,A rich, arrogant CEO and a poor, stuntwoman swap bodies, leading to a complicated romance.,\"Ha Ji Won, Hyun Bin, Yoon Sang Hyun, Kim Sa Rang, Lee Jong Suk, Yoo In Na\",\"Romance,  Fantasy,  Comedy,  Melodrama \",\"Body Swap, Rich Male Lead, Poor Female Lead, Love Triangle, Nice Male Lead, Strong Female Lead, Amnesia, Cute Relationship, Fate, Nice Female Lead\",#33,8.7
+Secret Love Affair,2014,"Mar 17, 2014 - May 13, 2014", Monday, Tuesday,16,jTBC ,1 hr. 5 min.,18+ Restricted (violence & profanity) ,A married, elegant art foundation director in her 40s begins an intense affair with a young, genius pianist in his 20s.,\"Kim Hee Ae, Yoo Ah In, Park Hyuk Kwon, Kyung Soo Jin, Kim Hye Eun, Shim Hye Jin\",\"Romance,  Melodrama \",\"Age Gap, Affair, Marriage, Piano, Student, Teacher-Student Relationship, Forbidden Love, Nice Male Lead, Strong Female Lead, Older Female Lead\",#34,8.7
+Pinocchio,2014,"Nov 12, 2014 - Jan 15, 2015", Wednesday, Thursday,20,SBS ,1 hr. 5 min.,15+ - Teens 15 or older ,A man who lives under a fake identity to hide a painful past becomes a journalist, and falls in love with a woman who has "Pinocchio Syndrome" (hiccups when she lies).,\"Lee Jong Suk, Park Shin Hye, Kim Young Kwang, Lee Yoo Bi, Lee Pil Mo, Min Sung Wook\",\"Romance,  Drama,  Melodrama \",\"Journalist, First Love, Revenge, Trauma, Nice Male Lead, Strong Female Lead, Hidden Identity, Brother-Brother Relationship, Childhood Friends, Love Triangle\",#35,8.7
+Bad and Crazy,2021,"Dec 17, 2021 - Jan 28, 2022", Friday, Saturday,12,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A competent but corrupt detective starts to live a 'right' life after a mysterious righteous personality named 'K' appears inside him.,\"Lee Dong Wook, Wi Ha Joon, Han Ji Eun, Cha Hak Yeon, Sung Ji Ru, Lee Sang Hong\",\"Action,  Thriller,  Mystery,  Fantasy \",\"Multiple Personality Disorder, Anti-Hero Male Lead, Corruption, Police, Investigation, Strong Male Lead, Nice Male Lead, Dark, Revenge, Psychopath\",#36,8.7
+The Glory,2022,"Dec 30, 2022 - Mar 10, 2023", Friday, Saturday,16,Netflix ,50 min.,18+ Restricted (violence & profanity) ,A woman who was severely bullied in high school plans an elaborate revenge plot against her tormentors and those who stood by.,\"Song Hye Kyo, Lee Do Hyun, Lim Ji Yeon, Yeom Hye Ran, Park Sung Hoon, Jung Sung Il\",\"Thriller,  Drama,  Melodrama \",\"Revenge, Bullying, School Violence, Teacher, Strong Female Lead, Nice Male Lead, Dark, Traumatic Past, Corruption, Psychological\",#37,8.7
+Move to Heaven 2,2023,"May 14, 2023", Friday,10,Netflix ,52 min.,18+ Restricted (violence & profanity) ,The story continues as Geu Roo and Sang Koo confront new challenges and emotional cases while running their trauma cleaning business.,\"Lee Je Hoon, Tang Jun Sang, Hong Seung Hee, Jung Suk Yong, Jung Young Joo, Lee Moon Shik\",\"Life,  Drama,  Family \",\"Autism, Uncle-Nephew Relationship, Death, Savant Syndrome, Mourning, Tearjerker, Father-Son Relationship, Life Lesson, Ex-convict, Cleaning And Organizing\",#38,8.7
+Kingdom,2019,"Jan 25, 2019 - Mar 13, 2020", Friday,6,Netflix ,50 min.,18+ Restricted (violence & profanity) ,In Korea's Joseon era, a Crown Prince battles a mysterious plague that turns people into zombies while simultaneously fighting political conspiracies.,\"Ju Ji Hoon, Ryu Seung Ryong, Bae Doo Na, Kim Sang Ho, Kim Sung Kyu, Jun Suk Ho\",\"Historical,  Thriller,  Horror,  Political \",\"Zombie, Crown Prince, Joseon Dynasty, Epidemic, Strong Female Lead, Power Struggle, Politics, Nice Male Lead, Action Hero, Dark\",#39,8.7
+The King: Eternal Monarch,2020,"Apr 17, 2020 - Jun 12, 2020", Friday, Saturday,16,SBS ,1 hr. 10 min.,15+ - Teens 15 or older ,A modern-day Korean Emperor discovers a parallel universe and travels there, meeting a detective who looks exactly like someone from his past.,\"Lee Min Ho, Kim Go Eun, Woo Do Hwan, Kim Kyung Nam, Jung Eun Chae, Lee Jung Jin\",\"Romance,  Fantasy,  Sci-Fi,  Mystery \",\"Parallel Universe, Emperor, Detective, Time Travel, Strong Female Lead, Nice Male Lead, Fate, Rich Male Lead, Hidden Identity, Cute Relationship\",#40,8.7
+Hyena,2020,"Feb 21, 2020 - Apr 11, 2020", Friday, Saturday,16,SBS ,1 hr. 10 min.,15+ - Teens 15 or older ,Two elite lawyers who represent the top 1% of society clash in a fierce world of law, love, and ambition.,\"Kim Hye Soo, Ju Ji Hoon, Lee Kyung Young, Song Young Kyu, Jun Suk Ho, Lee Do Kyung\",\"Law,  Romance,  Drama \",\"Lawyer, Strong Female Lead, Nice Male Lead, Rich Male Lead, Manipulation, Workplace Romance, Enemies To Lovers, Older Female Lead, Smart Female Lead, Strong Male Lead\",#41,8.7
+D.P.,2021,"Aug 27, 2021", Friday,6,Netflix ,50 min.,15+ - Teens 15 or older ,A young soldier is assigned to the Deserter Pursuit (D.P.) unit, tasked with tracking down military deserters and uncovering the painful reasons for their absence.,\"Jung Hae In, Koo Kyo Hwan, Kim Sung Kyun, Son Suk Ku, Lee Jun Young, Shin Seung Ho\",\"Action,  Military,  Drama \",\"Military, Deserter, Investigation, Strong Friendship, Trauma, Nice Male Lead, Dark, Psychological, Social Issues, Bromance\",#42,8.7
+Mouse,2021,"Mar  3, 2021 - May 20, 2021", Wednesday, Thursday,20,tvN ,1 hr. 10 min.,18+ Restricted (violence & profanity) ,A kind and honest police officer's life changes completely when he chases after a psychopath serial killer, leading him to question who the real monster is.,\"Lee Seung Gi, Lee Hee Joon, Park Ju Hyun, Kyung Soo Jin, Ahn Jae Wook, Kim Jung Nan\",\"Thriller,  Mystery,  Sci-Fi,  Crime \",\"Serial Killer, Police, Psychopath, Investigation, Strong Male Lead, Nice Male Lead, Dark, Plot Twist, Hidden Identity, Revenge\",#43,8.7
+Itaewon Class,2020,"Jan 31, 2020 - Mar 21, 2020", Friday, Saturday,16,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,An ex-convict opens a restaurant in Itaewon, determined to achieve his ambitions and take revenge on the powerful conglomerate that ruined his life.,\"Park Seo Joon, Kim Da Mi, Yoo Jae Myung, Kwon Na Ra, Ahn Bo Hyun, Kim Dong Hee\",\"Business,  Romance,  Life,  Drama \",\"Revenge, CEO, Rich Male Lead, Strong Female Lead, Nice Male Lead, Restaurant, Friends To Lovers, Workplace, High School, Love Triangle\",#44,8.7
+Come and Hug Me,2018,"May 16, 2018 - Jul 19, 2018", Wednesday, Thursday,32,MBC ,35 min.,15+ - Teens 15 or older ,The emotional reunion of a man and a woman whose fates were intertwined by a horrific murder in their childhood.,\"Jang Ki Yong, Jin Ki Joo, Heo Joon Ho, Yoon Jong Hoon, Kim Kyung Nam, Seo Jung Yeon\",\"Thriller,  Romance,  Melodrama \",\"Childhood Trauma, Serial Killer, Detective, Actress, First Love, Nice Male Lead, Strong Female Lead, Fate, Trauma, Revenge\",#45,8.7
+Extraordinary Attorney Woo,2022,"Jun 29, 2022 - Aug 18, 2022", Wednesday, Thursday,16,ENA ,1 hr. 10 min.,15+ - Teens 15 or older ,A brilliant young lawyer with Autism Spectrum Disorder (ASD) joins a major law firm, where she uses her unique perspective to solve cases.,\"Park Eun Bin, Kang Tae Oh, Kang Ki Young, Jeon Bae Su, Baek Ji Won, Ha Yun Kyung\",\"Law,  Life,  Drama,  Family \",\"Autism, Lawyer, Workplace, Nice Male Lead, Strong Female Lead, Nice Male Lead, Healing, Smart Female Lead, Office Worker, Cute Relationship\",#46,8.7
+Our Blues,2022,"Apr  9, 2022 - Jun 12, 2022", Saturday, Sunday,20,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A sprawling ensemble drama that captures the diverse, interwoven lives and loves of people living on the beautiful island of Jeju.,\"Lee Byung Hun, Shin Min Ah, Cha Seung Won, Lee Jung Eun, Han Ji Min, Kim Woo Bin\",\"Life,  Drama,  Romance \",\"Slice Of Life, Multiple Couples, Jeju Island, Nice Male Lead, Strong Female Lead, Family Conflict, Healing, Nice Female Lead, Older Male Lead, Small Town\",#47,8.7
+Descendants of the Sun,2016,"Feb 24, 2016 - Apr 14, 2016", Wednesday, Thursday,16,KBS2 ,60 min.,15+ - Teens 15 or older ,The love story between a soldier and a doctor who are brought together in a war-torn country.,\"Song Joong Ki, Song Hye Kyo, Jin Goo, Kim Ji Won, Kang Shin Il, Kim Byung Chul\",\"Action,  Romance,  Melodrama,  Medical \",\"Military, Doctor, Older Male Lead, Nice Female Lead, Strong Female Lead, Fate, Nice Male Lead, Second Couple, Disaster, Cute Relationship\",#48,8.7
+Moon Embracing the Sun,2012,"Jan  4, 2012 - Mar 15, 2012", Wednesday, Thursday,20,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,The secret love story between a fictional King of the Joseon Dynasty and a shaman who suffers from amnesia.,\"Kim Soo Hyun, Han Ga In, Jung Il Woo, Kim Min Seo, Song Jae Hee, Song Jae Rim\",\"Historical,  Romance,  Fantasy,  Melodrama \",\"King, Shaman, Joseon Dynasty, Amnesia, Strong Female Lead, Nice Male Lead, Fate, Older Male Lead, Forbidden Love, Political\",#49,8.7
+Stranger (Secret Forest),2017,"Jun 10, 2017 - Jul 30, 2017", Saturday, Sunday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,An emotionless prosecutor teams up with a brave and warm-hearted police detective to uncover a massive corruption case.,\"Cho Seung Woo, Bae Doo Na, Lee Joon Hyuk, Yoo Jae Myung, Shin Hye Sun, Lee Kyu Hyung\",\"Thriller,  Mystery,  Law,  Crime \",\"Prosecutor, Detective, Corruption, Investigation, Strong Female Lead, Nice Male Lead, Dark, Workplace, Smart Female Lead, Strong Male Lead\",#50,8.7
+The Fiery Priest,2019,"Feb 15, 2019 - Apr 20, 2019", Friday, Saturday,40,SBS ,30 min.,15+ - Teens 15 or older ,A hot-tempered Catholic priest with anger issues and a clumsy, timid detective team up to solve a murder case involving an elderly priest.,\"Kim Nam Gil, Kim Sung Kyun, Honey Lee, Go Joon, Keum Sae Rok, Jung Young Ju\",\"Action,  Comedy,  Mystery,  Crime \",\"Priest, Detective, Corruption, Investigation, Strong Male Lead, Nice Male Lead, Dark Comedy, Anti-Hero Male Lead, Revenge, Strong Female Lead\",#51,8.7
+A Business Proposal,2022,"Feb 28, 2022 - Apr  5, 2022", Monday, Tuesday,12,SBS ,60 min.,15+ - Teens 15 or older ,A woman goes on a blind date disguised as her friend to scare away the potential suitor, only to discover he is her company's CEO.,\"Ahn Hyo Seop, Kim Se Jeong, Kim Min Kyu, Seol In Ah, Lee Deok Hwa, Choi Byung Chan\",\"Romance,  Comedy \",\"Blind Date, Office Worker, CEO, Contract Relationship, Rich Male Lead, Nice Female Lead, Strong Female Lead, Cute Relationship, Funny Male Lead, Workplace Romance\",#52,8.7
+Chief of Staff,2019,"Jun 14, 2019 - Jul 13, 2019", Friday, Saturday,10,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,The ambitious and ruthless life of Jang Tae Joon, a chief of staff who maneuvers through the political world to attain power.,\"Lee Jung Jae, Shin Min Ah, Lee Elijah, Kim Dong Jun, Jung Woong In, Im Won Hee\",\"Thriller,  Political,  Drama \",\"Politics, Corruption, Power Struggle, Strong Male Lead, Nice Male Lead, Dark, Workplace, Smart Male Lead, Strong Female Lead, Ambition\",#53,8.7
+Chief of Staff 2,2019,"Nov 11, 2019 - Dec 10, 2019", Monday, Tuesday,10,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,The sequel follows Jang Tae Joon after he becomes a politician and continues his ascent to the top.,\"Lee Jung Jae, Shin Min Ah, Lee Elijah, Kim Dong Jun, Jung Woong In, Im Won Hee\",\"Thriller,  Political,  Drama \",\"Politics, Corruption, Power Struggle, Strong Male Lead, Nice Male Lead, Dark, Workplace, Smart Male Lead, Strong Female Lead, Ambition\",#54,8.7
+Hospital Playlist 2,2021,"Jun 17, 2021 - Sep 16, 2021", Thursday,12,tvN ,1 hr. 30 min.,15+ - Teens 15 or older ,The second season continues the daily lives and relationships of the five doctor friends at Yulje Medical Center.,\"Jo Jung Suk, Yoo Yeon Seok, Jung Kyung Ho, Kim Dae Myung, Jeon Mi Do\",\"Romance,  Life,  Drama,  Medical \",\"Hospital, Friend Group, Band, Slice Of Life, Medical School, Surgery, Strong Friendship, Nice Male Lead, Older Male Lead, Workplace Romance\",#55,8.7
+Tunnel,2017,"Mar 25, 2017 - May 21, 2017", Saturday, Sunday,16,OCN ,1 hr. 5 min.,15+ - Teens 15 or older ,A detective from 1986 travels through a time-slip tunnel to 2017 to catch a serial killer.,\"Choi Jin Hyuk, Yoon Hyun Min, Lee Yoo Young, Jo Hee Bong, Kim Byung Chul, Kang Ki Young\",\"Thriller,  Mystery,  Sci-Fi,  Crime \",\"Time Travel, Detective, Serial Killer, Investigation, Strong Male Lead, Nice Male Lead, Dark, Police, Plot Twist, Strong Female Lead\",#56,8.7
+The Penthouse,2020,"Oct 26, 2020 - Jun 25, 2021", Monday, Tuesday,42,SBS ,1 hr. 5 min.,18+ Restricted (violence & profanity) ,A drama about the lives of wealthy families living in a luxurious penthouse apartment, consumed by ambition, greed, and revenge.,\"Lee Ji Ah, Kim So Yeon, Eugene, Uhm Ki Joon, Park Eun Seok, Yoon Jong Hoon\",\"Thriller,  Drama,  Melodrama \",\"Rich People, Revenge, High Society, Strong Female Lead, Nice Male Lead, Dark, Plot Twist, Corruption, Family Conflict, School Bullying\",#57,8.7
+A Korean Odyssey (Hwayugi),2017,"Dec 23, 2017 - Mar  4, 2018", Saturday, Sunday,20,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,A modernized retelling of the classic Chinese novel "Journey to the West," where a powerful exorcist and a wealthy human woman must work together.,\"Lee Seung Gi, Cha Seung Won, Oh Yeon Seo, Lee Hong Ki, Jang Gwang, Sung Hyuk\",\"Romance,  Comedy,  Fantasy,  Horror \",\"Supernatural, Ghost, Demon, Strong Female Lead, Nice Male Lead, Fate, Older Male Lead, Dark Comedy, Cute Relationship, Mythology\",#58,8.7
+Good Doctor,2013,"Aug  5, 2013 - Oct  8, 2013", Monday, Tuesday,20,KBS2 ,60 min.,15+ - Teens 15 or older ,A young man with Savant Syndrome becomes a pediatric surgeon, facing prejudice from his colleagues and challenges in the medical field.,\"Joo Won, Moon Chae Won, Joo Sang Wook, Kim Min Seo, Chun Ho Jin, Kwak Do Won\",\"Life,  Drama,  Medical \",\"Doctor, Savant Syndrome, Hospital, Nice Male Lead, Strong Female Lead, Nice Female Lead, Older Male Lead, Workplace, Trauma, Healing\",#59,8.7
+Reborn Rich,2022,"Nov 18, 2022 - Dec 25, 2022", Friday, Saturday, Sunday,16,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,A loyal secretary to a powerful conglomerate is murdered and reborn as the youngest son of the same family, plotting revenge.,\"Song Joong Ki, Lee Sung Min, Shin Hyun Bin, Yoon Je Moon, Kim Jung Nan, Jo Han Chul\",\"Fantasy,  Business,  Drama \",\"Revenge, Time Travel, Conglomerate, Strong Male Lead, Nice Male Lead, Rich Male Lead, Corruption, Plot Twist, Family Conflict, Smart Male Lead\",#60,8.7
+Empress Ki,2013,"Oct 28, 2013 - Apr 29, 2014", Monday, Tuesday,51,MBC ,60 min.,15+ - Teens 15 or older ,The story of a Goryeo-born woman who rises to power and becomes an Empress of the Yuan Dynasty.,\"Ha Ji Won, Ju Jin Mo, Ji Chang Wook, Baek Jin Hee, Kim Seo Hyung, Jun Gook Hwan\",\"Historical,  Romance,  Political,  Melodrama \",\"Strong Female Lead, Historical Fiction, Power Struggle, Politics, Nice Male Lead, Strong Male Lead, Forbidden Love, Revenge, Older Male Lead, Nice Female Lead\",#61,8.7
+My ID is Gangnam Beauty,2018,"Jul 27, 2018 - Sep 15, 2018", Friday, Saturday,16,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,A young woman who undergoes plastic surgery to escape bullying is still judged for her appearance, but finds acceptance and love in a childhood friend.,\"Im Soo Hyang, Cha Eun Woo, Jo Woo Ri, Kwak Dong Yeon, Park Joo Mi, Kim Sung Woon\",\"Romance,  School,  Youth,  Drama \",\"Plastic Surgery, College, Childhood Friends, Nice Male Lead, Strong Female Lead, Nice Female Lead, Bullying, Cute Relationship, Fate, Rich Male Lead\",#62,8.7
+The Cursed,2020,"Feb 10, 2020 - Mar 17, 2020", Monday, Tuesday,12,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A justice-seeking journalist and a high school student with a supernatural ability to curse people fight against a massive evil that controls a powerful IT company.,\"Uhm Ji Won, Jung Ji So, Sung Dong Il, Jo Min Su, Kim In Kwon, Lee Joong Ok\",\"Thriller,  Mystery,  Horror,  Supernatural \",\"Supernatural Power, Ghost, Demon, Strong Female Lead, Nice Male Lead, Dark, Corruption, Journalism, High School, Revenge\",#63,8.7
+Tomorrow With You,2017,"Feb  3, 2017 - Mar 25, 2017", Friday, Saturday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A time-traveling CEO marries a cheerful photographer to avoid a future death, but ends up truly falling in love with her.,\"Shin Min Ah, Lee Je Hoon, Kim Ye Won, Chae Dong Hyun, Kang Ki Doong, Park Joo Hee\",\"Romance,  Fantasy,  Sci-Fi,  Melodrama \",\"Time Travel, CEO, Photographer, Strong Female Lead, Nice Male Lead, Fate, Rich Male Lead, Cute Relationship, Older Male Lead, Amnesia\",#64,8.7
+Moon Lovers: Scarlet Heart Ryeo,2016,"Aug 29, 2016 - Nov  1, 2016", Monday, Tuesday,20,SBS ,60 min.,15+ - Teens 15 or older ,A 21st-century woman is transported back in time to the Goryeo Dynasty and gets caught in the power struggles and romance among the royal princes.,\"Lee Joon Gi, IU, Kang Ha Neul, Hong Jong Hyun, Nam Joo Hyuk, Ji Soo\",\"Historical,  Romance,  Fantasy,  Melodrama \",\"Time Travel, Royal Family, Strong Female Lead, Nice Male Lead, Fate, Older Male Lead, Political, Forbidden Love, Tragic Love, Strong Male Lead\",#65,8.6
+Start-Up,2020,"Oct 17, 2020 - Dec  6, 2020", Saturday, Sunday,16,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,A story about young people pursuing dreams in the competitive world of start-up companies, including a woman with big ambitions and a talented engineer.,\"Bae Suzy, Nam Joo Hyuk, Kim Seon Ho, Kang Han Na, Kim Hae Sook, Kim Won Hae\",\"Romance,  Comedy,  Life,  Business \",\"Start-up, CEO, Engineer, Strong Female Lead, Nice Male Lead, Love Triangle, Childhood Friends, Workplace, Rich Male Lead, Cute Relationship\",#66,8.6
+Rooftop Prince,2012,"Mar 21, 2012 - May 24, 2012", Wednesday, Thursday,20,SBS ,60 min.,15+ - Teens 15 or older ,A Joseon era Crown Prince is transported 300 years into the future to modern Seoul, where he meets a woman who looks exactly like his deceased Princess.,\"Park Yoo Chun, Han Ji Min, Lee Tae Sung, Jung Yoo Mi, Lee Min Ho, Choi Woo Shik\",\"Romance,  Comedy,  Fantasy,  Sci-Fi \",\"Time Travel, Crown Prince, Strong Female Lead, Nice Male Lead, Fate, Rich Male Lead, Cute Relationship, Amnesia, Reincarnation, Hidden Identity\",#67,8.6
+Reply 1997,2012,"Jul 24, 2012 - Sep  4, 2012", Tuesday,16,tvN ,45 min.,15+ - Teens 15 or older ,Set in the 1990s, the drama follows a group of friends who were obsessed with K-pop idol culture, and flashes back to reveal the identity of a husband.,\"Jung Eun Ji, Seo In Guk, Hoya, Shin So Yul, Eun Ji Won, Song Jong Ho\",\"Romance,  Comedy,  Youth,  Life \",\"Childhood Friends, Slice Of Life, First Love, Multiple Mains, Set In 1990s, Strong Friendship, Love Triangle, Nice Male Lead, Cute Relationship, School\",#68,8.6
+Strong Girl Namsoon,2023,"Oct  7, 2023 - Nov 26, 2023", Saturday, Sunday,16,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,A spin-off of "Strong Woman Do Bong Soon," following the super-strong life of Do Bong Soon's cousin, Gang Namsoon, who was lost in Mongolia as a child.,\"Lee Yoo Mi, Kim Jung Eun, Kim Hae Sook, Ong Seong Wu, Byeon Woo Seok, Lee Seung Joon\",\"Romance,  Comedy,  Fantasy,  Action \",\"Supernatural Power, Strong Female Lead, Detective, Nice Male Lead, Rich Male Lead, Drug Trafficking, Hidden Identity, Cute Relationship, Older Male Lead, Nice Female Lead\",#69,8.6
+Sweet Home,2020,"Dec 18, 2020", Friday,10,Netflix ,50 min.,18+ Restricted (violence & profanity) ,A suicidal high school student moves into a new apartment complex just as a mysterious global phenomenon begins turning humans into monstrous creatures.,\"Song Kang, Lee Jin Wook, Lee Si Young, Lee Do Hyun, Kim Nam Hee, Go Min Si\",\"Thriller,  Horror,  Sci-Fi,  Action \",\"Monster, Survival, Apocalyptic, Strong Female Lead, Nice Male Lead, Dark, Psychological, Strong Male Lead, Blood, Hidden Identity\",#70,8.6
+Doctor Stranger,2014,"May  5, 2014 - Jul  8, 2014", Monday, Tuesday,20,SBS ,60 min.,15+ - Teens 15 or older ,A genius doctor from North Korea defects to South Korea and works in a top hospital, determined to find his lost love.,\"Lee Jong Suk, Jin Se Yeon, Park Hae Jin, Kang So Ra, Chun Ho Jin, Jung In Ki\",\"Romance,  Drama,  Medical,  Political \",\"Doctor, North Vs South Korea, Spy, Strong Female Lead, Nice Male Lead, Medical School, Forbidden Love, Trauma, Plot Twist, Nice Female Lead\",#71,8.6
+Sweet Home 2,2023,"Dec  1, 2023", Friday,8,Netflix ,50 min.,18+ Restricted (violence & profanity) ,The survivors of the Green Home apartment complex must face a new world where monsters evolve and new threats emerge.,\"Song Kang, Lee Jin Wook, Lee Si Young, Go Min Si, Jinyoung, Yoo Oh Seong\",\"Thriller,  Horror,  Sci-Fi,  Action \",\"Monster, Survival, Apocalyptic, Strong Female Lead, Nice Male Lead, Dark, Psychological, Strong Male Lead, Blood, Hidden Identity\",#72,8.6
+Bad Guys,2014,"Oct  4, 2014 - Dec 13, 2014", Saturday,11,OCN ,1 hr. 5 min.,18+ Restricted (violence & profanity) ,A police inspector gathers a team of criminals to fight other criminals, utilizing their unique skills and dark experience.,\"Kim Sang Joong, Park Hae Jin, Ma Dong Seok, Jo Dong Hyuk, Kang Ye Won, Kim Tae Hoon\",\"Action,  Thriller,  Mystery,  Crime \",\"Ex-convict, Police, Investigation, Strong Male Lead, Nice Male Lead, Dark, Revenge, Psychopath, Strong Female Lead\",#73,8.6
+My Holo Love,2020,"Feb  7, 2020", Friday,12,Netflix ,50 min.,15+ - Teens 15 or older ,A lonely woman with face blindness falls in love with a holographic AI, who looks exactly like his awkward, genius creator.,\"Yoon Hyun Min, Go Sung Hee, Choi Yeo Jin, Hwang Chan Sung, Kim Yong Min, Jung Yeon Joo\",\"Romance,  Sci-Fi,  Melodrama \",\"AI, Robot, Face Blindness, Strong Female Lead, Nice Male Lead, Fate, Rich Male Lead, Cute Relationship, Hidden Identity, Nice Female Lead\",#74,8.6
+The Bridal Mask,2012,"May 30, 2012 - Sep  6, 2012", Wednesday, Thursday,28,KBS2 ,60 min.,15+ - Teens 15 or older ,Set during the Japanese occupation of Korea, a masked hero fights for the independence of the Korean people.,\"Joo Won, Jin Se Yeon, Park Ki Woong, Han Chae Ah, Shin Hyun Joon, Chun Ho Jin\",\"Action,  Historical,  Romance,  Political \",\"Japanese Occupation, Hero, Strong Female Lead, Nice Male Lead, Political, Forbidden Love, Revenge, Older Male Lead, Strong Male Lead, Nice Female Lead\",#75,8.6
+Life,2018,"Jul 23, 2018 - Sep 11, 2018", Monday, Tuesday,16,jTBC ,1 hr. 10 min.,15+ - Teens 15 or older ,A drama about the power struggles and ethical dilemmas within a hospital, centered around an ambitious new CEO and an earnest doctor.,\"Lee Dong Wook, Cho Seung Woo, Won Jin Ah, Lee Kyu Hyung, Yoo Jae Myung, Moon So Ri\",\"Life,  Drama,  Medical,  Business \",\"Hospital, CEO, Doctor, Strong Male Lead, Nice Male Lead, Workplace, Corruption, Power Struggle, Strong Female Lead, Ambition\",#76,8.6
+Oh My Ghost,2015,"Jul  3, 2015 - Aug 22, 2015", Friday, Saturday,16,tvN ,1 hr. 5 min.,15+ - Teens 15 or older ,A timid kitchen assistant is possessed by the ghost of a lustful virgin, leading to hilarious and heart-warming events with her handsome boss.,\"Park Bo Young, Jo Jung Suk, Kim Seul Gi, Lim Ju Hwan, Park Jung Ah, Shin Hye Sun\",\"Romance,  Comedy,  Fantasy,  Horror \",\"Ghost, Possession, Chef, Strong Female Lead, Nice Male Lead, Cute Relationship, Older Male Lead, Dark Comedy, Nice Female Lead, Cooking\",#77,8.6
+Hotel Del Luna,2019,"Jul 13, 2019 - Sep  1, 2019", Saturday, Sunday,16,tvN ,1 hr. 15 min.,15+ - Teens 15 or older ,A hotel for ghosts is run by a beautiful but cursed CEO who is forced to manage the afterlife for centuries.,\"IU, Yeo Jin Goo, Shin Jung Geun, Bae Hae Sun, P.O, Cho Hyun Chul\",\"Romance,  Fantasy,  Horror,  Melodrama \",\"Ghost, Hotel, Strong Female Lead, Nice Male Lead, Fate, Older Male Lead, Dark, Reincarnation, Trauma, Cute Relationship\",#78,8.6
+The Guest,2018,"Sep 12, 2018 - Nov  1, 2018", Wednesday, Thursday,16,OCN ,1 hr. 5 min.,18+ Restricted (violence & profanity) ,A psychic, a priest, and a detective team up to fight a powerful demon that possesses people and causes heinous crimes.,\"Kim Dong Wook, Kim Jae Wook, Jung Eun Chae, Lee Won Jong, Park Ho San, Kim Hye Eun\",\"Thriller,  Horror,  Supernatural \",\"Ghost, Demon, Priest, Detective, Strong Male Lead, Nice Male Lead, Dark, Possession, Exorcism, Psychological\",#79,8.6
+The Last Empress,2018,"Nov 21, 2018 - Feb 21, 2019", Wednesday, Thursday,52,SBS ,35 min.,15+ - Teens 15 or older ,Set in an alternate-reality modern-day South Korea ruled by a constitutional monarchy, a musical actress marries the Emperor, only to discover a dark secret within the royal family.,\"Jang Na Ra, Choi Jin Hyuk, Shin Sung Rok, Lee Elijah, Shin Eun Kyung, Yoon Jong Hoon\",\"Thriller,  Romance,  Melodrama,  Political \",\"Emperor, Actress, Revenge, Strong Female Lead, Nice Male Lead, Dark, Corruption, Royal Family, Plot Twist, Strong Male Lead\",#80,8.6
+Dr. Romantic,2016,"Nov  7, 2016 - Jan 16, 2017", Monday, Tuesday,20,SBS ,60 min.,15+ - Teens 15 or older ,A famous surgeon suddenly leaves Seoul to work at a small, rundown provincial hospital, where he guides two younger doctors.,\"Han Suk Kyu, Yoo Yeon Seok, Seo Hyun Jin, Kim Hong Fa, Jin Kyung, Im Won Hee\",\"Romance,  Drama,  Medical \",\"Doctor, Hospital, Strong Female Lead, Nice Male Lead, Older Male Lead, Workplace Romance, Trauma, Nice Female Lead, Smart Male Lead, Strong Male Lead\",#8.5,8.6
+Dr. Romantic 2,2020,"Jan  6, 2020 - Feb 25, 2020", Monday, Tuesday,16,SBS ,60 min.,15+ - Teens 15 or older ,The return of the charismatic Doctor Kim as he mentors two new young doctors who have fled their prestigious Seoul hospital.,\"Han Suk Kyu, Ahn Hyo Seop, Lee Sung Kyung, Kim Hong Fa, Jin Kyung, Im Won Hee\",\"Romance,  Drama,  Medical \",\"Doctor, Hospital, Strong Female Lead, Nice Male Lead, Older Male Lead, Workplace Romance, Trauma, Nice Female Lead, Smart Male Lead, Strong Male Lead\",#82,8.6
+Dr. Romantic 3,2023,"Apr 28, 2023 - Jun  1, 2023", Friday, Saturday,16,SBS ,60 min.,15+ - Teens 15 or older ,Doctor Kim and his team face new challenges, including a major emergency center opening, at the Doldam Hospital.,\"Han Suk Kyu, Ahn Hyo Seop, Lee Sung Kyung, Kim Hong Fa, Jin Kyung, Im Won Hee\",\"Romance,  Drama,  Medical \",\"Doctor, Hospital, Strong Female Lead, Nice Male Lead, Older Male Lead, Workplace Romance, Trauma, Nice Female Lead, Smart Male Lead, Strong Male Lead\",#83,8.6
+The Moon That Embraces the Sun,2012,"Jan  4, 2012 - Mar 15, 2012", Wednesday, Thursday,20,MBC ,1 hr. 5 min.,15+ - Teens 15 or older ,The secret love story between a fictional King of the Joseon Dynasty and a shaman who suffers from amnesia.,\"Kim Soo Hyun, Han Ga In, Jung Il Woo, Kim Min Seo, Song Jae Hee, Song Jae Rim\",\"Historical,  Romance,  Fantasy,  Melodrama \",\"King, Shaman, Joseon Dynasty, Amnesia, Strong Female Lead, Nice Male Lead, Fate, Older Male Lead, Forbidden Love, Political\",#84,8.6
+School 2017,2017,"Jul 17, 2017 - Sep  5, 2017", Monday, Tuesday,16,KBS2 ,60 min.,15+ - Teens 15 or older ,A high school student with a dream of becoming a webtoon artist is wrongly accused of being a mysterious student troublemaker.,\"Kim Se Jeong, Kim Jung Hyun, Jang Dong Yoon, Han Sun Hwa, Han Joo Wan, Seol In Ah\",\"Romance,  School,  Youth,  Drama \",\"High School, Student, Strong Female Lead, Nice Male Lead, Cute Relationship, Love Triangle, Bullying, Nice Female Lead, Rich Male Lead, Nice Male Lead\",#85,8.6
+The Smile Has Left Your Eyes,2018,"Oct  3, 2018 - Nov 22, 2018", Wednesday, Thursday,16,tvN ,1 hr. 5 min.,15+ - Teens 15 or older ,A dark mystery melodrama about a dangerous, charming man who is suspected of murder and the woman who tries to help him.,\"Seo In Guk, Jung So Min, Park Sung Woong, Go Min Si, Do Sang Woo, Seo Eun Soo\",\"Thriller,  Mystery,  Romance,  Melodrama \",\"Murder, Dark Past, Strong Female Lead, Nice Male Lead, Fate, Trauma, Plot Twist, Strong Male Lead, Forbidden Love, Nice Female Lead\",#86,8.6
+While You Were Sleeping,2017,"Sep 27, 2017 - Nov 16, 2017", Wednesday, Thursday,32,SBS ,30 min.,15+ - Teens 15 or older ,A prosecutor and a journalist gain the ability to see future events in their dreams, and they must work together to stop them from happening.,\"Lee Jong Suk, Bae Suzy, Jung Hae In, Lee Sang Yeob, Ko Sung Hee, Shin Jae Ha\",\"Romance,  Fantasy,  Law,  Mystery \",\"Dream, Prosecutor, Journalist, Strong Female Lead, Nice Male Lead, Fate, Cute Relationship, Older Male Lead, Nice Female Lead, Strong Male Lead\",#87,8.6
+The Legend of the Blue Sea,2016,"Nov 16, 2016 - Jan 25, 2017", Wednesday, Thursday,20,SBS ,1 hr. 5 min.,15+ - Teens 15 or older ,A fantasy romance between a genius con artist and the last mermaid on Earth.,\"Lee Min Ho, Jun Ji Hyun, Lee Hee Joon, Shin Hye Sun, Shin Won Ho, Moon So Ri\",\"Romance,  Fantasy,  Comedy,  Sci-Fi \",\"Mermaid, Con Artist, Strong Female Lead, Nice Male Lead, Fate, Past Life, Rich Male Lead, Cute Relationship, Amnesia, Reincarnation\",#88,8.6
+Love in the Moonlight,2016,"Aug 22, 2016 - Oct 18, 2016", Monday, Tuesday,18,KBS2 ,60 min.,15+ - Teens 15 or older ,Set in the Joseon Dynasty, a Crown Prince falls in love with a woman who is disguised as a eunuch.,\"Park Bo Gum, Kim Yoo Jung, Jin Young, Chae Soo Bin, Kwak Dong Yeon, Kim Seung Soo\",\"Historical,  Romance,  Comedy,  Youth \",\"Cross-Dressing, Crown Prince, Strong Female Lead, Nice Male Lead, Joseon Dynasty, Political, Forbidden Love, Cute Relationship, Strong Male Lead, Nice Female Lead\",#89,8.6
+The Last Empress 2,2019,"Nov 21, 2019 - Feb 21, 2020", Wednesday, Thursday,52,SBS ,35 min.,15+ - Teens 15 or older ,The continuation of the alternate-reality South Korean monarchy story, focusing on the Empress's fight against corruption.,\"Jang Na Ra, Choi Jin Hyuk, Shin Sung Rok, Lee Elijah, Shin Eun Kyung, Yoon Jong Hoon\",\"Thriller,  Romance,  Melodrama,  Political \",\"Emperor, Actress, Revenge, Strong Female Lead, Nice Male Lead, Dark, Corruption, Royal Family, Plot Twist, Strong Male Lead\",#90,8.6
+Arthdal Chronicles,2019,"Jun  1, 2019 - Jul  7, 2019", Saturday, Sunday,18,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,A fantasy drama about the birth of civilization and nations in an ancient, mythical land called Arth.,\"Song Joong Ki, Kim Ji Won, Jang Dong Gun, Kim Ok Bin, Kim Eui Sung, Park Hae Joon\",\"Historical,  Fantasy,  Political,  Action \",\"Ancient Time, Mythical Creature, Strong Female Lead, Nice Male Lead, Power Struggle, Political, Strong Male Lead, Nice Female Lead, Revenge, Ambition\",#91,8.6
+Reply 1994,2013,"Oct 18, 2013 - Dec 28, 2013", Friday, Saturday,21,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,Set in 1994, a group of college students living in a boarding house watch the popularization of K-pop and follow the mystery of who will marry the female lead.,\"Go Ara, Jung Woo, Yoo Yeon Seok, Kim Sung Kyun, Son Ho Jun, Baro\",\"Romance,  Comedy,  Youth,  Life \",\"Childhood Friends, Slice Of Life, First Love, Multiple Mains, Set In 1990s, Strong Friendship, Love Triangle, Nice Male Lead, Cute Relationship, College\",#92,8.6
+The Guardians,2017,"May 22, 2017 - Jul 11, 2017", Monday, Tuesday,32,MBC ,30 min.,15+ - Teens 15 or older ,A group of ordinary people whose lives were destroyed by criminals band together to fight injustice and deliver their own form of justice.,\"Lee Si Young, Kim Young Kwang, Kim Tae Hoon, Kim Seul Gi, Key, Shin Dong Wook\",\"Action,  Thriller,  Mystery,  Crime \",\"Vigilante, Revenge, Corruption, Investigation, Strong Female Lead, Nice Male Lead, Dark, Strong Male Lead, Police, Smart Female Lead\",#91,8.6
+Because This Is My First Life,2017,"Oct  9, 2017 - Nov 28, 2017", Monday, Tuesday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A house-poor man and homeless woman become housemates in a drama that examines the institution of marriage and the problems that young people face today.,\"Jung So Min, Lee Min Ki, Esom, Park Byung Eun, Kim Ga Eun, Kim Min Seok\",\"Comedy,  Romance,  Life,  Drama \",\"Contract Relationship, Marriage Of Convenience, Housemates, Eccentric Male Lead, Multiple Couples, Cohabitation, Sismance, Nerdy Male Lead, Writer, Multiple Mains\",#93,8.5
+Fight For My Way,2017,"May 22, 2017 - Jul 11, 2017", Monday, Tuesday,16,KBS2 ,60 min.,15+ - Teens 15 or older ,Can you still go after your dreams without the right background?, \"Park Seo Joon, Kim Ji Won, Ahn Jae Hong, Song  Ha Yoon, Kim Sung Oh, Pyo Ye Jin\",\"Romance,  Life,  Youth,  Drama \",\"Childhood Friends, Friends To Lovers, Nice Male Lead, Strong Female Lead, Nice Female Lead, Cute Relationship, Fate, Workplace, Older Male Lead, Strong Male Lead\",#94,8.5
+A Gentleman's Dignity,2012,"May 26, 2012 - Aug 12, 2012", Saturday, Sunday,20,SBS ,1 hr. 10 min.,15+ - Teens 15 or older ,The romantic lives of four handsome men in their forties who are all successful in their careers.,\"Jang Dong Gun, Kim Ha Neul, Kim Soo Ro, Kim Min Jong, Lee Jong Hyuk, Yoon Se Ah\",\"Romance,  Comedy,  Drama \",\"Older Male Lead, Strong Female Lead, Nice Male Lead, Cute Relationship, Workplace Romance, Love Triangle, Strong Friendship, Nice Female Lead, Rich Male Lead, Older Female Lead\",#95,8.5
+The K2,2016,"Sep 23, 2016 - Nov 12, 2016", Friday, Saturday,16,tvN ,1 hr. 10 min.,15+ - Teens 15 or older ,A former mercenary becomes a bodyguard to a politician's secret daughter, who lives in isolation.,\"Ji Chang Wook, Song Yoon Ah, Im Yoon Ah, Cho Seong Ha, Kim Kap Soo, Lee Jung Jin\",\"Action,  Thriller,  Romance,  Melodrama \",\"Bodyguard, Political, Strong Male Lead, Nice Male Lead, Dark, Revenge, Strong Female Lead, Corruption, Forbidden Love, Strong Female Lead\",#96,8.5
+Suspicious Partner,2017,"May 10, 2017 - Jul 13, 2017", Wednesday, Thursday,40,SBS ,30 min.,15+ - Teens 15 or older ,A genius prosecutor and a trainee prosecutor become entangled in a mysterious murder case.,\"Ji Chang Wook, Nam Ji Hyun, Choi Tae Joon, Kwon Na Ra, Lee Deok Hwa, Nam Ki Ae\",\"Romance,  Comedy,  Law,  Mystery \",\"Prosecutor, Lawyer, Workplace Romance, Strong Female Lead, Nice Male Lead, Cute Relationship, Love Triangle, Nice Female Lead, Strong Male Lead, Amnesia\",#97,8.5
+While You Were Sleeping 2,2019,"Sep 27, 2019 - Nov 16, 2019", Wednesday, Thursday,32,SBS ,30 min.,15+ - Teens 15 or older ,A continuation of the story of the prosecutor and the journalist who can see the future in their dreams.,\"Lee Jong Suk, Bae Suzy, Jung Hae In, Lee Sang Yeob, Ko Sung Hee, Shin Jae Ha\",\"Romance,  Fantasy,  Law,  Mystery \",\"Dream, Prosecutor, Journalist, Strong Female Lead, Nice Male Lead, Fate, Cute Relationship, Older Male Lead, Nice Female Lead, Strong Male Lead\",#98,8.5
+Pinocchio 2,2016,"Nov 12, 2016 - Jan 15, 2017", Wednesday, Thursday,20,SBS ,1 hr. 5 min.,15+ - Teens 15 or older ,A man who lives under a fake identity to hide a painful past becomes a journalist, and falls in love with a woman who has "Pinocchio Syndrome" (hiccups when she lies).,\"Lee Jong Suk, Park Shin Hye, Kim Young Kwang, Lee Yoo Bi, Lee Pil Mo, Min Sung Wook\",\"Romance,  Drama,  Melodrama \",\"Journalist, First Love, Revenge, Trauma, Nice Male Lead, Strong Female Lead, Hidden Identity, Brother-Brother Relationship, Childhood Friends, Love Triangle\",#99,8.5
+Arthdal Chronicles 2,2023,"Sep  9, 2023 - Oct 15, 2023", Saturday, Sunday,12,tvN ,1 hr. 20 min.,15+ - Teens 15 or older ,The continuation of the mythical story of the ancient land of Arth.,\"Lee Joon Gi, Shin Se Kyung, Jang Dong Gun, Kim Ok Bin, Lee Si Woo, Jung Seok Yong\",\"Historical,  Fantasy,  Political,  Action \",\"Ancient Time, Mythical Creature, Strong Female Lead, Nice Male Lead, Power Struggle, Political, Strong Male Lead, Nice Female Lead, Revenge, Ambition\",#100,8.5
+`;
+
+        let dramaData = [];
+        let sortColumn = 'Rank';
+        let sortDirection = 1; // 1 for ascending (Rank), -1 for descending (Rating)
+        let currentTopN = 15; // 기본값은 Top 15
+
+        // CSV 파싱 함수 (간단화, 따옴표 처리 포함)
+        function parseCSV(csv) {
+            const lines = csv.split('\n').filter(line => line.trim() !== '');
+            if (lines.length === 0) return [];
+
+            const headers = lines[0].split(',').map(h => h.trim().replace(/['"]+/g, ''));
+            const data = [];
+
+            // 정규 표현식을 사용하여 쉼표를 기준으로 분할하되, 따옴표 안에 있는 쉼표는 무시합니다.
+            // 이 정규식은 따옴표로 묶인 문자열 또는 쉼표나 공백이 아닌 문자열을 그룹화합니다.
+            const csvRegex = /(".*?"|[^",\s]+)(?=\s*,|\s*$)/g;
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                const values = [];
+                let match;
+                while (match = csvRegex.exec(line)) {
+                    // 따옴표 제거 및 trim
+                    // match[1]은 그룹 1 (따옴표로 묶인 문자열 또는 일반 문자열)을 가져옵니다.
+                    values.push(match[1].trim().replace(/^"|"$/g, '').trim());
+                }
+                
+                // 데이터 무결성 검사
+                if (values.length !== headers.length) {
+                    // 데이터가 누락되거나 형식이 잘못된 행은 건너뜁니다.
+                    console.error("Skipping line due to column mismatch:", line, "Expected:", headers.length, "Got:", values.length);
+                    continue;
+                }
+
+                const item = {};
+                for (let j = 0; j < headers.length; j++) {
+                    item[headers[j]] = values[j];
+                }
+                data.push(item);
+            }
+            return data;
+        }
+
+        // 데이터 정렬 함수
+        function sortData() {
+            dramaData.sort((a, b) => {
+                let valA, valB;
+
+                if (sortColumn === 'Rank') {
+                    // 순위 (#1, #2...)를 숫자로 변환하여 오름차순 정렬
+                    valA = parseInt(a.Rank.replace('#', ''));
+                    valB = parseInt(b.Rank.replace('#', ''));
+                } else if (sortColumn === 'Rating') {
+                    // 평점을 숫자로 변환하여 내림차순 정렬이 기본
+                    valA = parseFloat(a.Rating);
+                    valB = parseFloat(b.Rating);
+                    
+                    // 평점 정렬 시, 평점이 같으면 순위(Rank)로 2차 정렬합니다.
+                    if (valA === valB) {
+                        return (parseInt(a.Rank.replace('#', '')) - parseInt(b.Rank.replace('#', '')));
+                    }
+                } else {
+                    // 기본 문자열 정렬 (사용하지 않음)
+                    valA = a[sortColumn] ? a[sortColumn].toLowerCase() : '';
+                    valB = b[sortColumn] ? b[sortColumn].toLowerCase() : '';
+                }
+
+                let comparison = 0;
+                if (valA > valB) comparison = 1;
+                else if (valA < valB) comparison = -1;
+
+                // 순위: 오름차순(1), 평점: 내림차순(-1)이 기본으로 설정되어 있음.
+                return comparison * sortDirection;
+            });
+        }
+        
+        // 헤더 텍스트를 업데이트하는 함수
+        function updateHeader(n) {
+            const headerTitle = document.getElementById('header-title');
+            const headerSubtitle = document.getElementById('header-subtitle');
+            
+            headerTitle.textContent = `K-드라마 인기 랭킹 Top ${n}`;
+            headerSubtitle.textContent = `현재 정렬 순서대로 상위 ${n}개의 인기 드라마만 표시됩니다.`;
+        }
+
+        // 테이블을 렌더링하는 함수
+        function renderTable() {
+            const tbody = document.getElementById('ranking-body');
+            tbody.innerHTML = '';
+
+            const headerLabels = {
+                'Rank': '순위',
+                'Name': '드라마 제목',
+                'Rating': '평점',
+                'Year of release': '방영 연도',
+                'Genre': '장르',
+                'Cast': '주요 출연진'
+            };
+
+            // **선택된 Top N 개수만큼 데이터 슬라이싱**
+            const dataToRender = dramaData.slice(0, currentTopN);
+            updateHeader(currentTopN);
+
+            dataToRender.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.classList.add('table-row', 'bg-gray-800', 'border-b', 'border-gray-700', 'hover:bg-gray-700/50', 'transition', 'duration-150');
+
+                // 순위
+                tr.innerHTML += `<td data-label="${headerLabels.Rank}" class="table-cell px-3 py-4 font-extrabold text-lg text-center text-primary">
+                                    ${item.Rank.replace('#', '')}
+                                </td>`;
+                // 제목 - 전체 제목 표시
+                tr.innerHTML += `<td data-label="${headerLabels.Name}" class="table-cell px-6 py-4 font-medium text-white whitespace-normal">
+                                    ${item.Name}
+                                </td>`;
+                // 평점
+                tr.innerHTML += `<td data-label="${headerLabels.Rating}" class="table-cell px-6 py-4 text-center font-bold text-yellow-400">
+                                    <div class="flex items-center justify-end sm:justify-center">
+                                        <span class="mr-1">★</span> ${item.Rating}
+                                    </div>
+                                </td>`;
+                // 방영 연도 (sm 이상에서만 표시)
+                tr.innerHTML += `<td data-label="${headerLabels['Year of release']}" class="table-cell px-6 py-4 text-center hidden sm:table-cell text-gray-400">
+                                    ${item['Year of release']}
+                                </td>`;
+                // 장르 (lg 이상에서만 표시)
+                tr.innerHTML += `<td data-label="${headerLabels.Genre}" class="table-cell px-6 py-4 hidden lg:table-cell text-gray-300">
+                                    ${item.Genre.split(',').slice(0, 3).join(', ').trim()}
+                                </td>`;
+                // 주요 출연진 - 모든 출연진 이름을 잘림 없이 표시합니다.
+                tr.innerHTML += `<td data-label="${headerLabels.Cast}" class="table-cell px-6 py-4 hidden xl:table-cell text-gray-400">
+                                    ${item.Cast}
+                                </td>`;
+
+                tbody.appendChild(tr);
+            });
+            updateSortIcons();
+            updateTopNButtonStyles();
+        }
+
+        // 정렬 아이콘 업데이트
+        function updateSortIcons() {
+            const rankIcon = document.getElementById('rank-icon');
+            const ratingIcon = document.getElementById('rating-icon');
+
+            rankIcon.innerHTML = '';
+            ratingIcon.innerHTML = '';
+            rankIcon.classList.remove('text-primary');
+            ratingIcon.classList.remove('text-primary');
+            rankIcon.classList.add('text-gray-400');
+            ratingIcon.classList.add('text-gray-400');
+
+
+            if (sortColumn === 'Rank') {
+                rankIcon.innerHTML = sortDirection === 1 ? '▲' : '▼';
+                rankIcon.classList.add('text-primary');
+            } else if (sortColumn === 'Rating') {
+                ratingIcon.innerHTML = sortDirection === -1 ? '▼' : '▲'; // 평점은 기본이 내림차순(-1)이므로 방향을 반대로 표시
+                ratingIcon.classList.add('text-primary');
+            }
+        }
+        
+        // Top N 버튼 스타일 업데이트
+        function updateTopNButtonStyles() {
+            document.querySelectorAll('.top-n-btn').forEach(button => {
+                const n = parseInt(button.dataset.n);
+                if (n === currentTopN) {
+                    button.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                    button.classList.add('bg-accent-blue', 'hover:bg-blue-700');
+                } else {
+                    button.classList.remove('bg-accent-blue', 'hover:bg-blue-700');
+                    button.classList.add('bg-gray-700', 'hover:bg-gray-600');
+                }
+            });
+        }
+
+        // 정렬 버튼 이벤트 핸들러
+        function handleSort(column) {
+            if (sortColumn === column) {
+                // 현재 정렬 방향을 반대로 바꿈
+                sortDirection = -sortDirection;
+            } else {
+                // 새로운 컬럼을 클릭하면 기본 정렬 방향으로 설정
+                sortColumn = column;
+                // 순위는 오름차순(1)이 기본, 평점은 내림차순(-1)이 기본
+                sortDirection = (column === 'Rank') ? 1 : -1;
+            }
+            sortData();
+            renderTable();
+        }
+        
+        // Top N 선택 이벤트 핸들러
+        function handleTopNSelection(n) {
+            currentTopN = n;
+            sortData();
+            renderTable();
+        }
+
+        // 초기화
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. 데이터 파싱
+            dramaData = parseCSV(csvData);
+
+            // 2. 초기 정렬 및 렌더링 (Top 15로 시작)
+            // 초기 정렬 기준을 Rank, 오름차순으로 설정하여 Top N을 표시합니다.
+            sortColumn = 'Rank';
+            sortDirection = 1;
+            handleTopNSelection(currentTopN);
+
+            // 3. 정렬 버튼 이벤트 리스너 설정
+            document.getElementById('sort-rank').addEventListener('click', () => handleSort('Rank'));
+            document.getElementById('sort-rating').addEventListener('click', () => handleSort('Rating'));
+            
+            // 4. Top N 버튼 이벤트 리스너 설정
+            document.querySelectorAll('.top-n-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const n = parseInt(e.currentTarget.dataset.n);
+                    handleTopNSelection(n);
+                });
+            });
+        });
+
+    </script>
+</body>
+</html>
